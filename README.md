@@ -4,8 +4,8 @@ Analytical pipeline, relational SQLite store, and interactive Streamlit dashboar
 
 ## Dashboard Link
 
-- **Local / GitHub Codespaces server:** Run `make dashboard` and open the forwarded port `8501` (`http://localhost:8501` in Codespaces Ports view).
-- **Hosted deployment (optional):** `app.py` is ready for one-click deployment on Streamlit Community Cloud (if `clinical_trial.db` is not prebuilt in a fresh container, `app.py` builds it automatically from `cell-count.csv` on startup).
+- **Live interactive dashboard:** https://alexia-moreanu.github.io/immune-cell-dashboard/ *(served from the `gh-pages` branch using precomputed outputs from `clinical_trial.db`, covering all 8 cohorts, Parts 2–4, assay QC, longitudinal dynamics, compositional dispersion, predictive modeling, Phase 2 trial sizing, and downloadable sponsor briefs).*
+- **Local / GitHub Codespaces server (Streamlit app):** Run `make dashboard` and open forwarded port `8501` (`http://localhost:8501` in Codespaces Ports view). `app.py` is also ready for one-click deployment on Streamlit Community Cloud.
 
 ---
 
