@@ -1,0 +1,1600 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Loblaw Bio | Immune Cell Population Profiling &amp; Treatment Response</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --bg-subtle: #f8fafc;
+      --bg-hover: #f1f5f9;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --fg: #1a2332;
+      --muted: #475569;
+      --muted-light: #64748b;
+      --primary: #0f766e;
+      --primary-bg: #f0fdfa;
+      --no: #b84a39;
+      --no-bg: #fef2f2;
+      --accent: #2563eb;
+      --amber: #d97706;
+      --amber-bg: #fffbeb;
+      --ref: #64748b;
+      --radius: 8px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg-subtle);
+      color: var(--fg);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    code, pre, .mono { font-family: var(--font-mono); }
+    .num { font-variant-numeric: tabular-nums; }
+
+    .container {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 20px 20px 44px;
+    }
+
+    /* Header */
+    .topbar {
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 18px 20px 0;
+    }
+    .header-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 16px;
+    }
+    .eyebrow {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--primary);
+      margin-bottom: 4px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      color: var(--fg);
+      line-height: 1.25;
+    }
+    .subtitle {
+      margin: 5px 0 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .subtitle a {
+      color: var(--primary);
+      text-decoration: none;
+      font-weight: 500;
+    }
+    .subtitle a:hover { text-decoration: underline; }
+
+    /* Cohort Controls */
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      gap: 10px;
+    }
+    .ctrl-group {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .ctrl-group label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted-light);
+    }
+    select, input[type="text"] {
+      background: var(--bg);
+      color: var(--fg);
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 13px;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    select:focus, input[type="text"]:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(15, 118, 110, 0.14);
+    }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      overflow-x: auto;
+      gap: 4px;
+      margin-top: 2px;
+      scrollbar-width: none;
+    }
+    .tabs::-webkit-scrollbar { display: none; }
+    .tab-btn {
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      padding: 10px 14px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--muted);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: color 0.15s, border-color 0.15s;
+    }
+    .tab-btn:hover { color: var(--fg); }
+    .tab-btn[aria-selected="true"] {
+      color: var(--primary);
+      border-bottom-color: var(--primary);
+      font-weight: 600;
+    }
+
+    /* Layout utilities */
+    .stack { display: flex; flex-direction: column; gap: 18px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+    .grid-5 { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+    .grid-12 { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; }
+    .span-7 { grid-column: span 7 / span 7; }
+    .span-5 { grid-column: span 5 / span 5; }
+
+    @media (max-width: 1024px) {
+      .grid-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grid-12 { grid-template-columns: 1fr; }
+      .span-7, .span-5 { grid-column: span 1 / span 1; }
+    }
+    @media (max-width: 820px) {
+      .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grid-3, .grid-2 { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 520px) {
+      .grid-4, .grid-5 { grid-template-columns: 1fr; }
+    }
+
+    /* Cards & Panels */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      min-width: 0;
+    }
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .card h2 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 650;
+      color: var(--fg);
+    }
+    .card-sub {
+      margin: 3px 0 0;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    /* KPI Card */
+    .kpi {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 13px 15px;
+    }
+    .kpi-label {
+      font-size: 12px;
+      color: var(--muted-light);
+      font-weight: 500;
+    }
+    .kpi-val {
+      font-size: 21px;
+      font-weight: 700;
+      color: var(--fg);
+      margin-top: 2px;
+      line-height: 1.2;
+      font-variant-numeric: tabular-nums;
+    }
+    .kpi-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    /* Callouts */
+    .callout {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--primary);
+      border-radius: var(--radius);
+      padding: 13px 16px;
+      font-size: 13.5px;
+      line-height: 1.55;
+    }
+    .callout.amber { border-left-color: var(--amber); background: #fffdf7; }
+    .callout.subtle { background: var(--bg-subtle); }
+    .callout p { margin: 0 0 6px; }
+    .callout p:last-child { margin-bottom: 0; }
+
+    /* Buttons & Pills */
+    .btn-group { display: flex; flex-wrap: wrap; gap: 6px; }
+    .pill-btn {
+      background: var(--bg);
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .pill-btn:hover { background: var(--bg-hover); color: var(--fg); }
+    .pill-btn.active {
+      border-color: var(--primary);
+      background: var(--primary-bg);
+      color: var(--primary);
+      font-weight: 600;
+    }
+    .action-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--primary);
+      color: #ffffff;
+      border: 1px solid var(--primary);
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      transition: opacity 0.15s;
+    }
+    .action-btn:hover { opacity: 0.92; }
+    .action-btn.secondary {
+      background: var(--bg);
+      color: var(--fg);
+      border-color: var(--border-strong);
+    }
+    .action-btn.secondary:hover { background: var(--bg-hover); }
+
+    /* Badges */
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .badge-high { background: #dcfce7; color: #166534; }
+    .badge-mod { background: #fef3c7; color: #92400e; }
+    .badge-low { background: #fee2e2; color: #991b1b; }
+    .badge-sig { background: var(--primary-bg); color: var(--primary); border: 1px solid #99f6e4; }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--bg);
+    }
+    .table-scroll { max-height: 290px; overflow-y: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+      text-align: left;
+    }
+    thead th {
+      background: var(--bg-subtle);
+      color: var(--muted);
+      font-weight: 600;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      white-space: nowrap;
+    }
+    tbody td {
+      padding: 7px 10px;
+      border-bottom: 1px solid var(--border);
+      color: var(--fg);
+    }
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr:hover { background: var(--bg-subtle); }
+    tr.row-sig { background: #f0fdfa; font-weight: 600; }
+    tr.row-active { background: #eff6ff; }
+    .right { text-align: right; }
+
+    /* Details / Expanders */
+    details {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--bg-subtle);
+      padding: 10px 14px;
+    }
+    summary {
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--primary);
+      user-select: none;
+    }
+    details[open] summary { margin-bottom: 10px; }
+
+    /* Code block */
+    pre.code-box {
+      margin: 0;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12px 14px;
+      font-size: 12px;
+      line-height: 1.5;
+      overflow-x: auto;
+      color: #0f172a;
+    }
+    pre.brief-box {
+      margin: 0;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 14px 16px;
+      font-size: 12px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      overflow-x: auto;
+      max-height: 420px;
+      overflow-y: auto;
+      color: var(--fg);
+    }
+
+    /* Legend */
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      font-size: 12px;
+      color: var(--muted);
+      align-items: center;
+    }
+    .legend-item { display: inline-flex; align-items: center; gap: 6px; }
+    .swatch { width: 11px; height: 11px; border-radius: 2px; display: inline-block; }
+    .swatch-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+    .swatch-line { width: 14px; height: 2px; display: inline-block; }
+    .swatch-dash { width: 14px; border-top: 2px dashed var(--ref); display: inline-block; }
+
+    /* SVG Styling */
+    .svg-scroll { overflow-x: auto; }
+    svg { display: block; max-width: 100%; height: auto; }
+    svg text { font-family: var(--font-sans); font-size: 11.5px; fill: #475569; }
+    svg .svg-title { font-size: 13px; font-weight: 650; fill: #1a2332; }
+    svg .svg-val { font-size: 11.5px; font-weight: 600; fill: #1a2332; }
+    svg .svg-axis { font-size: 11px; fill: #64748b; }
+
+    /* Tooltip */
+    .tooltip {
+      position: fixed;
+      pointer-events: none;
+      z-index: 100;
+      background: rgba(26, 35, 50, 0.96);
+      color: #f8fafc;
+      border-radius: 6px;
+      padding: 7px 10px;
+      font-size: 12px;
+      line-height: 1.45;
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.22);
+      display: none;
+      max-width: 270px;
+    }
+    .tooltip b { color: #ffffff; }
+
+    /* Footer */
+    .footer {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 14px 20px 28px;
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--muted-light);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .footer a { color: var(--primary); text-decoration: none; }
+    .footer a:hover { text-decoration: underline; }
+
+    .loading {
+      text-align: center;
+      padding: 64px 20px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div id="tooltip" class="tooltip"></div>
+
+  <div class="topbar">
+    <div class="topbar-inner">
+      <header class="header-row">
+        <div>
+          <div class="eyebrow">Loblaw Bio Clinical Trial Analytics &middot; Interactive Dashboard</div>
+          <h1>Immune Cell Population Profiling &amp; Treatment Response</h1>
+          <p class="subtitle">
+            Precomputed outputs from <code>clinical_trial.db</code> (3 projects &middot; 3,500 subjects &middot; 10,500 samples &middot; 52,500 records)
+            mirroring <a href="https://github.com/alexia-moreanu/immune-cell-dashboard" target="_blank" rel="noopener">alexia-moreanu/immune-cell-dashboard</a>
+            (<code>make dashboard</code>).
+          </p>
+        </div>
+
+        <div class="controls" aria-label="Cohort filter controls">
+          <div class="ctrl-group">
+            <label for="selCond">Condition</label>
+            <select id="selCond">
+              <option value="melanoma" selected>Melanoma</option>
+              <option value="carcinoma">Carcinoma</option>
+            </select>
+          </div>
+          <div class="ctrl-group">
+            <label for="selTrt">Treatment</label>
+            <select id="selTrt">
+              <option value="miraclib" selected>Miraclib</option>
+              <option value="phauximab">Phauximab</option>
+            </select>
+          </div>
+          <div class="ctrl-group">
+            <label for="selSt">Sample Type</label>
+            <select id="selSt">
+              <option value="PBMC" selected>PBMC</option>
+              <option value="WB">WB (Whole Blood)</option>
+            </select>
+          </div>
+        </div>
+      </header>
+
+      <nav class="tabs" role="tablist" aria-label="Dashboard sections">
+        <button class="tab-btn" role="tab" data-tab="t1" aria-selected="true">Part 2: Data Overview</button>
+        <button class="tab-btn" role="tab" data-tab="t2" aria-selected="false">Part 3: Responder Statistics</button>
+        <button class="tab-btn" role="tab" data-tab="t3" aria-selected="false">Part 4: Baseline Subset</button>
+        <button class="tab-btn" role="tab" data-tab="t4" aria-selected="false">Longitudinal Dynamics</button>
+        <button class="tab-btn" role="tab" data-tab="t5" aria-selected="false">Compositional &amp; Cellularity</button>
+        <button class="tab-btn" role="tab" data-tab="t6" aria-selected="false">Predictive Modeling</button>
+      </nav>
+    </div>
+  </div>
+
+  <div class="container">
+    <main id="panel" class="stack">
+      <div class="loading">Loading clinical trial dataset...</div>
+    </main>
+  </div>
+
+  <footer class="footer">
+    <div>Source repository: <a href="https://github.com/alexia-moreanu/immune-cell-dashboard" target="_blank" rel="noopener">github.com/alexia-moreanu/immune-cell-dashboard</a></div>
+    <div>Reproduce locally or in Codespaces via <code>make setup &amp;&amp; make pipeline &amp;&amp; make dashboard</code></div>
+  </footer>
+
+  <script>
+  (function () {
+    "use strict";
+
+    let DATA = null;
+
+    const POPS = [
+      { id: "b_cell", name: "B cells" },
+      { id: "cd8_t_cell", name: "CD8+ T cells" },
+      { id: "cd4_t_cell", name: "CD4+ T cells" },
+      { id: "nk_cell", name: "NK cells" },
+      { id: "monocyte", name: "Monocytes" },
+    ];
+    const POP_NAME = Object.fromEntries(POPS.map(p => [p.id, p.name]));
+
+    const C_YES = "#0F766E";
+    const C_NO = "#B84A39";
+    const C_REF = "#64748B";
+    const C_ACC = "#2563EB";
+    const C_AMB = "#D97706";
+    const C_SKY = "#0284C7";
+
+    const state = {
+      tab: "t1",
+      cond: "melanoma",
+      trt: "miraclib",
+      st: "PBMC",
+      p2Search: "",
+      p2Pop: "all",
+      p2St: "all",
+      p3Day: "pooled",
+      impModel: "Baseline CLR + total count + dispersion (day 0)",
+    };
+
+    function cohortKey() { return `${state.cond}|${state.trt}|${state.st}`; }
+    function cohortLabel() {
+      const c = state.cond[0].toUpperCase() + state.cond.slice(1);
+      const t = state.trt[0].toUpperCase() + state.trt.slice(1);
+      return `${c} | ${state.st} | ${t}`;
+    }
+
+    function esc(s) {
+      return String(s)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function fmtP(v) {
+      if (v === null || v === undefined || Number.isNaN(v)) return "-";
+      if (v === 0) return "< 1e-4";
+      if (v < 0.0001) return Number(v).toExponential(2);
+      return Number(v).toFixed(4);
+    }
+    function fmtNum(v) { return Number(v).toLocaleString("en-US"); }
+    function signed(v, dec) { return `${v >= 0 ? "+" : ""}${Number(v).toFixed(dec)}`; }
+
+    // Delegated tooltip handling
+    const tip = document.getElementById("tooltip");
+    document.addEventListener("mousemove", function (evt) {
+      const target = evt.target.closest("[data-tip]");
+      if (!target) {
+        tip.style.display = "none";
+        return;
+      }
+      tip.innerHTML = target.getAttribute("data-tip");
+      tip.style.display = "block";
+      const x = Math.min(window.innerWidth - 280, evt.clientX + 14);
+      const y = Math.max(10, evt.clientY - 12);
+      tip.style.left = x + "px";
+      tip.style.top = y + "px";
+    });
+    document.addEventListener("mouseleave", function () { tip.style.display = "none"; });
+
+    function kpiCard(label, value, sub) {
+      return `<div class="kpi">
+        <div class="kpi-label">${label}</div>
+        <div class="kpi-val">${value}</div>
+        ${sub ? `<div class="kpi-sub">${sub}</div>` : ""}
+      </div>`;
+    }
+
+    function downloadText(filename, content, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    // ---------- TAB 1: PART 2 & QC ----------
+    function filterP2Rows() {
+      const q = state.p2Search.trim().toLowerCase();
+      return DATA.p2.filter(r => {
+        if (q && !r[0].toLowerCase().includes(q)) return false;
+        if (state.p2Pop !== "all" && r[2] !== state.p2Pop) return false;
+        if (state.p2St !== "all" && r[7] !== state.p2St) return false;
+        return true;
+      });
+    }
+
+    function renderP2RowsIntoDOM() {
+      const rows = filterP2Rows();
+      const tbody = document.getElementById("p2Body");
+      const cnt = document.getElementById("p2Count");
+      if (cnt) cnt.textContent = `Showing ${rows.length} of ${DATA.p2.length} excerpt rows (52,500 rows in full SQLite DB)`;
+      if (!tbody) return;
+      tbody.innerHTML = rows.length
+        ? rows.map(r => `<tr>
+            <td class="mono">${esc(r[0])}</td>
+            <td class="right num mono">${fmtNum(r[1])}</td>
+            <td class="mono">${esc(r[2])}</td>
+            <td class="right num mono">${fmtNum(r[3])}</td>
+            <td class="right num mono">${Number(r[4]).toFixed(2)}%</td>
+            <td>${esc(r[5])}</td>
+            <td>${esc(r[6])}</td>
+            <td>${esc(r[7])}</td>
+          </tr>`).join("")
+        : `<tr><td colspan="8" style="text-align:center;padding:18px;color:var(--muted-light);">No rows match the current filter.</td></tr>`;
+    }
+
+    function renderTab1(el) {
+      const st = state.st;
+      const comp = DATA.comp[st];
+      const conds = ["healthy", "melanoma", "carcinoma"];
+      const colors = [C_YES, C_ACC, C_SKY, C_AMB, C_REF];
+      const svgW = 460, svgH = 260, padL = 46, padB = 36, padT = 22, padR = 16;
+      const plotW = svgW - padL - padR, plotH = svgH - padT - padB;
+      let bars = "";
+      [0, 25, 50, 75, 100].forEach(t => {
+        const y = padT + plotH - (t / 100) * plotH;
+        bars += `<line x1="${padL}" x2="${svgW - padR}" y1="${y}" y2="${y}" stroke="#e2e8f0" stroke-dasharray="3,3"/>`;
+        bars += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" class="svg-axis">${t}%</text>`;
+      });
+      conds.forEach((cn, i) => {
+        const bx = padL + (i + 0.5) * (plotW / 3) - 34;
+        let acc = 0;
+        const cnTitle = cn[0].toUpperCase() + cn.slice(1);
+        POPS.forEach((p, pi) => {
+          const val = comp[cn][p.id];
+          const y1 = padT + plotH - ((acc + val) / 100) * plotH;
+          const h = (val / 100) * plotH;
+          const tipStr = esc(`<b>${cnTitle} (${st})</b><br>${p.name}: ${val.toFixed(2)}%`);
+          bars += `<rect x="${bx}" y="${y1}" width="68" height="${h}" fill="${colors[pi]}" rx="1" data-tip="${tipStr}" style="cursor:pointer"/>`;
+          acc += val;
+        });
+        bars += `<text x="${bx + 34}" y="${svgH - 12}" text-anchor="middle">${cnTitle}</text>`;
+      });
+
+      const minSiteP = Math.min(...DATA.qc.site.map(r => r[4]));
+      const minMatP = Math.min(...DATA.qc.matrix.map(r => r[4]));
+
+      el.innerHTML = `
+        <div class="grid-4">
+          ${kpiCard("Unique Subjects", fmtNum(DATA.db.subjects), "3 clinical projects (prj1–prj3)")}
+          ${kpiCard("Biological Samples", fmtNum(DATA.db.samples), "PBMC & Whole Blood (WB)")}
+          ${kpiCard("Summary Table Rows", fmtNum(DATA.db.cell_counts), "5 immune populations / sample")}
+          ${kpiCard("Timepoints / Subject", "3 (D0, D7, D14)", "100% longitudinal completeness")}
+        </div>
+
+        <section class="card">
+          <div class="card-header">
+            <div>
+              <h2>Per-Sample Relative Frequency Summary Table (Part 2)</h2>
+              <p class="card-sub" id="p2Count"></p>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+              <input id="p2Search" type="text" value="${esc(state.p2Search)}" placeholder="Filter sample ID..." style="width:155px;" />
+              <select id="p2Pop">
+                <option value="all" ${state.p2Pop === "all" ? "selected" : ""}>All populations</option>
+                ${POPS.map(p => `<option value="${p.id}" ${state.p2Pop === p.id ? "selected" : ""}>${p.id}</option>`).join("")}
+              </select>
+              <select id="p2St">
+                <option value="all" ${state.p2St === "all" ? "selected" : ""}>PBMC + WB</option>
+                <option value="PBMC" ${state.p2St === "PBMC" ? "selected" : ""}>PBMC only</option>
+                <option value="WB" ${state.p2St === "WB" ? "selected" : ""}>WB only</option>
+              </select>
+              <button id="btnCsv" class="action-btn secondary" type="button">Export CSV</button>
+            </div>
+          </div>
+          <div class="table-wrap table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>sample</th>
+                  <th class="right">total_count</th>
+                  <th>population</th>
+                  <th class="right">count</th>
+                  <th class="right">percentage</th>
+                  <th>condition</th>
+                  <th>treatment</th>
+                  <th>type</th>
+                </tr>
+              </thead>
+              <tbody id="p2Body"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <div class="grid-2">
+          <section class="card">
+            <div class="card-header">
+              <div>
+                <h2>Trial Study Design Matrix</h2>
+                <p class="card-sub"><code>prj2</code> is exclusively <code>WB</code>; <code>prj1</code> &amp; <code>prj3</code> are exclusively <code>PBMC</code>. Healthy controls have <code>response = NULL</code>.</p>
+              </div>
+            </div>
+            <div class="table-wrap table-scroll">
+              <table>
+                <thead>
+                  <tr><th>project</th><th>type</th><th>condition</th><th>treatment</th><th>response</th><th class="right">subj</th><th class="right">samples</th></tr>
+                </thead>
+                <tbody>
+                  ${DATA.design.map(r => `<tr>
+                    <td class="mono">${esc(r[0])}</td>
+                    <td>${esc(r[1])}</td>
+                    <td>${esc(r[2])}</td>
+                    <td>${esc(r[3])}</td>
+                    <td>${esc(r[4])}</td>
+                    <td class="right num">${fmtNum(r[5])}</td>
+                    <td class="right num">${fmtNum(r[6])}</td>
+                  </tr>`).join("")}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-header">
+              <div>
+                <h2>Mean Immune Composition (${st} samples)</h2>
+                <p class="card-sub">Hover any segment to inspect mean population share across conditions.</p>
+              </div>
+            </div>
+            <div class="svg-scroll">
+              <svg viewBox="0 0 ${svgW} ${svgH}" style="max-width:480px;margin:0 auto;">${bars}</svg>
+            </div>
+            <div class="legend" style="justify-content:center;margin-top:8px;">
+              ${POPS.map((p, i) => `<span class="legend-item"><span class="swatch" style="background:${colors[i]}"></span>${p.name}</span>`).join("")}
+            </div>
+          </section>
+        </div>
+
+        <section class="card">
+          <details>
+            <summary>Assay &amp; Multi-Site Quality Control (Healthy Day-0 Controls &mdash; Site Batch &amp; PBMC vs. WB Concordance)</summary>
+            <div class="callout subtle" style="margin-bottom:12px;">
+              <strong>QC Pass:</strong> Untreated healthy controls at Day 0 show no systematic batch drift between clinical PBMC sites
+              (<code>prj1</code> vs. <code>prj3</code>, min Welch <em>p</em> = <strong>${fmtP(minSiteP)}</strong>) and no matrix offset between
+              <code>PBMC</code> and <code>WB</code> (min Welch <em>p</em> = <strong>${fmtP(minMatP)}</strong>), justifying pooled PBMC modeling and cross-site LOPO validation.
+            </div>
+            <div class="grid-2">
+              <div>
+                <div style="font-size:13px;font-weight:600;margin-bottom:6px;">Site Batch QC: prj1 vs. prj3 (Healthy Day-0 PBMC)</div>
+                <div class="table-wrap">
+                  <table>
+                    <thead><tr><th>Metric</th><th class="right">prj1 Mean</th><th class="right">prj3 Mean</th><th class="right">Hedges' g</th><th class="right">Welch p (q)</th></tr></thead>
+                    <tbody>
+                      ${DATA.qc.site.map(r => `<tr>
+                        <td>${esc(r[0])}</td>
+                        <td class="right num mono">${r[1] > 1000 ? fmtNum(Math.round(r[1])) : Number(r[1]).toFixed(2)}</td>
+                        <td class="right num mono">${r[2] > 1000 ? fmtNum(Math.round(r[2])) : Number(r[2]).toFixed(2)}</td>
+                        <td class="right num mono">${signed(r[3], 3)}</td>
+                        <td class="right num mono">${fmtP(r[4])} (${fmtP(r[5])})</td>
+                      </tr>`).join("")}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+              <div>
+                <div style="font-size:13px;font-weight:600;margin-bottom:6px;">Matrix Concordance: PBMC vs. WB (Healthy Day-0 Controls)</div>
+                <div class="table-wrap">
+                  <table>
+                    <thead><tr><th>Metric</th><th class="right">PBMC Mean</th><th class="right">WB Mean</th><th class="right">Hedges' g</th><th class="right">Welch p (q)</th></tr></thead>
+                    <tbody>
+                      ${DATA.qc.matrix.map(r => `<tr>
+                        <td>${esc(r[0])}</td>
+                        <td class="right num mono">${r[1] > 1000 ? fmtNum(Math.round(r[1])) : Number(r[1]).toFixed(2)}</td>
+                        <td class="right num mono">${r[2] > 1000 ? fmtNum(Math.round(r[2])) : Number(r[2]).toFixed(2)}</td>
+                        <td class="right num mono">${signed(r[3], 3)}</td>
+                        <td class="right num mono">${fmtP(r[4])} (${fmtP(r[5])})</td>
+                      </tr>`).join("")}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </details>
+        </section>
+      `;
+
+      renderP2RowsIntoDOM();
+      document.getElementById("p2Search").addEventListener("input", e => {
+        state.p2Search = e.target.value;
+        renderP2RowsIntoDOM();
+      });
+      document.getElementById("p2Pop").addEventListener("change", e => {
+        state.p2Pop = e.target.value;
+        renderP2RowsIntoDOM();
+      });
+      document.getElementById("p2St").addEventListener("change", e => {
+        state.p2St = e.target.value;
+        renderP2RowsIntoDOM();
+      });
+      document.getElementById("btnCsv").addEventListener("click", () => {
+        const rows = filterP2Rows();
+        const header = "sample,total_count,population,count,percentage";
+        const body = rows.map(r => `${r[0]},${r[1]},${r[2]},${r[3]},${Number(r[4]).toFixed(4)}`).join("\n");
+        downloadText("part2_summary_frequencies_excerpt.csv", header + "\n" + body + "\n", "text/csv;charset=utf-8");
+      });
+    }
+
+    // ---------- BOXPLOT SVG ----------
+    function buildBoxplotSVG(boxMap, title) {
+      const svgW = 860, svgH = 310, padL = 52, padR = 20, padT = 34, padB = 40;
+      const plotW = svgW - padL - padR, plotH = svgH - padT - padB;
+      const maxY = 48;
+      const yFn = v => padT + plotH - (v / maxY) * plotH;
+      let g = `<text x="${padL}" y="19" class="svg-title">${esc(title)}</text>`;
+      [0, 10, 20, 30, 40].forEach(t => {
+        const y = yFn(t);
+        g += `<line x1="${padL}" x2="${svgW - padR}" y1="${y}" y2="${y}" stroke="#e2e8f0" stroke-dasharray="3,3"/>`;
+        g += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" class="svg-axis">${t}%</text>`;
+      });
+      const step = plotW / POPS.length;
+      POPS.forEach((p, i) => {
+        const cx = padL + (i + 0.5) * step;
+        const [noB, yesB] = boxMap[p.id];
+        [[noB, cx - 22, C_NO, "Non-responder"], [yesB, cx + 22, C_YES, "Responder"]].forEach(([b, x, col, lbl]) => {
+          const [mn, q1, med, q3, mx, mean] = b;
+          const tipStr = esc(`<b>${p.name} &mdash; ${lbl}</b><br>Mean: ${mean.toFixed(2)}%<br>Median: ${med.toFixed(2)}%<br>IQR: ${q1.toFixed(2)}% &ndash; ${q3.toFixed(2)}%<br>Whiskers: ${mn.toFixed(2)}% &ndash; ${mx.toFixed(2)}%`);
+          g += `<g data-tip="${tipStr}" style="cursor:pointer">
+            <line x1="${x}" x2="${x}" y1="${yFn(mn)}" y2="${yFn(mx)}" stroke="${col}" stroke-width="1.6"/>
+            <line x1="${x - 9}" x2="${x + 9}" y1="${yFn(mn)}" y2="${yFn(mn)}" stroke="${col}" stroke-width="1.5"/>
+            <line x1="${x - 9}" x2="${x + 9}" y1="${yFn(mx)}" y2="${yFn(mx)}" stroke="${col}" stroke-width="1.5"/>
+            <rect x="${x - 14}" y="${yFn(q3)}" width="28" height="${Math.max(2, yFn(q1) - yFn(q3))}" fill="${col}" fill-opacity="0.22" stroke="${col}" stroke-width="1.6" rx="2"/>
+            <line x1="${x - 14}" x2="${x + 14}" y1="${yFn(med)}" y2="${yFn(med)}" stroke="${col}" stroke-width="2.4"/>
+          </g>`;
+        });
+        g += `<text x="${cx}" y="${svgH - 12}" text-anchor="middle">${p.name}</text>`;
+      });
+      return `<svg viewBox="0 0 ${svgW} ${svgH}" style="min-width:600px;">${g}</svg>`;
+    }
+
+    // ---------- TAB 2: PART 3 ----------
+    function renderTab2(el) {
+      const label = cohortLabel();
+      const C = DATA.c[cohortKey()];
+      const boxMap = state.p3Day === "pooled" ? C.bp : C.bd[state.p3Day];
+      const titleSuffix = state.p3Day === "pooled"
+        ? `Pooled (n = ${fmtNum(C.ns)} samples; ${C.nu} subjects)`
+        : `Day ${state.p3Day} (n = ${C.nu} subjects)`;
+
+      const sigRows = C.ps.filter(r => r[15] === 1);
+      const varRows = C.ps.filter(r => r[16] === 1);
+      let callout = "";
+      if (sigRows.length) {
+        const lead = [...sigRows].sort((a, b) => a[10] - b[10])[0];
+        const leadSubj = C.ss.find(r => r[0] === lead[0]);
+        const d0p = C.d0p[lead[0]];
+        callout = `<div class="callout">
+          <p><strong>Statistical Conclusion (${esc(label)}):</strong> FDR-significant mean differences (Welch BH-FDR <em>q</em> &lt; 0.05):
+          <strong>${sigRows.map(r => POP_NAME[r[0]]).join(", ")}</strong>. Lead signal: <strong>${POP_NAME[lead[0]]}</strong>
+          (<strong>${lead[1].toFixed(2)}%</strong> vs. <strong>${lead[3].toFixed(2)}%</strong>; &Delta; = <strong>${signed(lead[5], 2)} pp</strong>;
+          Welch <em>p</em> = ${fmtP(lead[10])}, <em>q</em> = ${fmtP(lead[11])}; MWU <em>p</em> = ${fmtP(lead[8])}, <em>q</em> = ${fmtP(lead[9])};
+          Cliff's &delta; = ${signed(lead[14], 3)}). Subject-level sensitivity check (n = ${C.nu} independent subjects):
+          Welch <em>p</em> = ${fmtP(leadSubj[6])}, <em>q</em> = ${fmtP(leadSubj[7])}.</p>
+          <p style="color:var(--muted);"><strong>Clinical context:</strong> (1) At Day 0 baseline, ${POP_NAME[lead[0]]} has Welch <em>p</em> = ${fmtP(d0p)} &mdash; inspect <em>Longitudinal Dynamics</em> to separate pre-treatment selection from on-treatment pharmacodynamics.
+          (2) ${varRows.length} of 5 populations${varRows.length ? ` (${varRows.map(r => POP_NAME[r[0]]).join(", ")})` : ""} show FDR-significant responder variance expansion (Levene <em>q</em> &lt; 0.05).</p>
+        </div>`;
+      } else {
+        callout = `<div class="callout">
+          <p><strong>Statistical Conclusion (${esc(label)}):</strong> No population reaches BH-FDR significance in pooled relative percentage across ${fmtNum(C.ns)} samples (${C.nu} subjects; all Welch <em>q</em> &ge; 0.05). Inspect <em>Compositional &amp; Cellularity</em> for baseline total-count and dispersion signals.</p>
+        </div>`;
+      }
+
+      el.innerHTML = `
+        <section class="card">
+          <div class="card-header">
+            <h2>Responder vs. Non-Responder Relative Frequencies (${esc(label)})</h2>
+            <div class="btn-group">
+              ${[["pooled", "Pooled (Part 3)"], ["0", "Day 0"], ["7", "Day 7"], ["14", "Day 14"]].map(([k, lbl]) => `
+                <button type="button" class="pill-btn p3-day ${state.p3Day === k ? "active" : ""}" data-day="${k}">${lbl}</button>
+              `).join("")}
+            </div>
+          </div>
+          <div class="legend" style="margin-bottom:8px;">
+            <span class="legend-item"><span class="swatch" style="background:${C_NO}"></span>Non-responder</span>
+            <span class="legend-item"><span class="swatch" style="background:${C_YES}"></span>Responder</span>
+            <span style="font-style:italic;">Hover any box for exact quartiles &amp; mean</span>
+          </div>
+          <div class="svg-scroll">${buildBoxplotSVG(boxMap, `Relative Frequency (%) — ${titleSuffix}`)}</div>
+        </section>
+
+        ${callout}
+
+        <section class="card">
+          <div class="card-header">
+            <h2>Pooled Statistical Summary Table (n = ${fmtNum(C.ns)} samples; ${C.nu} subjects)</h2>
+          </div>
+          <div class="table-wrap" style="margin-bottom:12px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Population</th>
+                  <th class="right">Resp. Mean &plusmn; SD</th>
+                  <th class="right">Non-resp. Mean &plusmn; SD</th>
+                  <th class="right">Diff (pp)</th>
+                  <th class="right">MWU p (q)</th>
+                  <th class="right">Welch p (q)</th>
+                  <th class="right">Levene q</th>
+                  <th class="right">Cliff's &delta;</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${C.ps.map(r => `<tr class="${r[15] ? "row-sig" : ""}">
+                  <td>${POP_NAME[r[0]]}</td>
+                  <td class="right num">${r[1].toFixed(2)}% &plusmn; ${r[2].toFixed(2)}</td>
+                  <td class="right num">${r[3].toFixed(2)}% &plusmn; ${r[4].toFixed(2)}</td>
+                  <td class="right num">${signed(r[5], 2)}</td>
+                  <td class="right num mono">${fmtP(r[8])} (${fmtP(r[9])})</td>
+                  <td class="right num mono">${fmtP(r[10])} (${fmtP(r[11])})</td>
+                  <td class="right num mono">${fmtP(r[13])}</td>
+                  <td class="right num mono">${signed(r[14], 3)}</td>
+                </tr>`).join("")}
+              </tbody>
+            </table>
+          </div>
+
+          <details>
+            <summary>Subject-Level Sensitivity Check (n = ${C.nu} independent subjects; pseudoreplication control)</summary>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Population</th><th class="right">n Yes / No</th><th class="right">Diff (pp)</th><th class="right">MWU p (q)</th><th class="right">Welch p (q)</th><th class="right">Cliff's &delta;</th></tr>
+                </thead>
+                <tbody>
+                  ${C.ss.map(r => `<tr>
+                    <td>${POP_NAME[r[0]]}</td>
+                    <td class="right num">${r[1]} / ${r[2]}</td>
+                    <td class="right num">${signed(r[3], 2)}</td>
+                    <td class="right num mono">${fmtP(r[4])} (${fmtP(r[5])})</td>
+                    <td class="right num mono">${fmtP(r[6])} (${fmtP(r[7])})</td>
+                    <td class="right num mono">${signed(r[8], 3)}</td>
+                  </tr>`).join("")}
+                </tbody>
+              </table>
+            </div>
+          </details>
+        </section>
+      `;
+
+      el.querySelectorAll(".p3-day").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.p3Day = btn.dataset.day;
+          renderTab2(el);
+        });
+      });
+    }
+
+    // ---------- MINI BAR SVG ----------
+    function miniBarSVG(items, title) {
+      const svgW = 280, svgH = 205, padL = 32, padR = 14, padT = 32, padB = 30;
+      const plotW = svgW - padL - padR, plotH = svgH - padT - padB;
+      const maxV = Math.max(...items.map(d => d.v), 1) * 1.22;
+      let g = `<text x="${padL}" y="18" class="svg-title">${esc(title)}</text>`;
+      const step = plotW / items.length;
+      items.forEach((d, i) => {
+        const bw = Math.min(54, step * 0.56);
+        const x = padL + (i + 0.5) * step - bw / 2;
+        const h = (d.v / maxV) * plotH;
+        const y = padT + plotH - h;
+        g += `<rect x="${x}" y="${y}" width="${bw}" height="${Math.max(1.5, h)}" fill="${d.c}" rx="3"/>`;
+        g += `<text x="${x + bw / 2}" y="${y - 6}" text-anchor="middle" class="svg-val">${d.v}</text>`;
+        g += `<text x="${x + bw / 2}" y="${svgH - 10}" text-anchor="middle">${esc(d.k)}</text>`;
+      });
+      return `<svg viewBox="0 0 ${svgW} ${svgH}">${g}</svg>`;
+    }
+
+    // ---------- TAB 3: PART 4 ----------
+    function renderTab3(el) {
+      const p4 = DATA.p4;
+      const [bcN, bcRnd, bcExact, bcMin, bcMax] = p4.bc;
+      el.innerHTML = `
+        <div class="grid-4">
+          ${kpiCard("Baseline Samples", fmtNum(p4.n), "Melanoma PBMC miraclib (Day 0)")}
+          ${kpiCard("Resp. / Non-resp.", `${p4.resp[0][1]} / ${p4.resp[1][1]}`, "Unique baseline subjects")}
+          ${kpiCard("Males / Females", `${p4.sex[0][1]} / ${p4.sex[1][1]}`, "Unique baseline subjects")}
+          ${kpiCard("Projects (PBMC)", "2 of 3 (prj1, prj3)", "prj2 is WB-only (0 PBMC)")}
+        </div>
+
+        <div class="grid-3">
+          <div class="card">
+            ${miniBarSVG(p4.proj.map((r, i) => ({ k: r[0], v: r[1], c: [C_YES, C_REF, C_ACC][i] })), "Samples per Project")}
+            <div class="table-wrap" style="margin-top:8px;">
+              <table>
+                <tbody>
+                  ${p4.proj.map(r => `<tr><td class="mono">${esc(r[0])}</td><td class="right num"><strong>${r[1]}</strong></td><td class="right" style="color:var(--muted-light);">${esc(r[2])}</td></tr>`).join("")}
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="card">
+            ${miniBarSVG(p4.resp.map(r => ({ k: r[0], v: r[1], c: r[0] === "yes" ? C_YES : C_NO })), "Subjects by Response")}
+            <div class="table-wrap" style="margin-top:8px;">
+              <table>
+                <tbody>
+                  ${p4.resp.map(r => `<tr><td>${esc(r[0])}</td><td class="right num"><strong>${r[1]}</strong> subjects</td></tr>`).join("")}
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="card">
+            ${miniBarSVG(p4.sex.map(r => ({ k: r[0], v: r[1], c: r[0] === "M" ? C_ACC : C_YES })), "Subjects by Sex")}
+            <div class="table-wrap" style="margin-top:8px;">
+              <table>
+                <tbody>
+                  ${p4.sex.map(r => `<tr><td>${esc(r[0])}</td><td class="right num"><strong>${r[1]}</strong> subjects</td></tr>`).join("")}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <section class="card">
+          <div class="card-header">
+            <h2>Melanoma Male Responders at Baseline (All Sample &amp; Treatment Types)</h2>
+          </div>
+          <div class="callout subtle" style="margin-bottom:14px;">
+            Across all melanoma male responders at <code>time_from_treatment_start = 0</code>
+            (spanning <code>PBMC</code> &amp; <code>WB</code>, and <code>miraclib</code> &amp; <code>phauximab</code>;
+            <strong>n = ${bcN} samples / ${bcN} unique subjects</strong>), the mean B-cell count is
+            <strong class="mono" style="font-size:16px;color:var(--primary);">${bcRnd.toFixed(2)}</strong>
+            (exact: ${bcExact.toFixed(4)}; range: ${fmtNum(bcMin)} &ndash; ${fmtNum(bcMax)}).
+          </div>
+          <div class="grid-2">
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>sample_type</th><th>treatment</th><th class="right">n_samples</th><th class="right">avg_b_cell</th></tr></thead>
+                <tbody>
+                  ${p4.bc_bd.map(r => `<tr>
+                    <td>${esc(r[0])}</td>
+                    <td>${esc(r[1])}</td>
+                    <td class="right num">${r[2]}</td>
+                    <td class="right num mono">${Number(r[3]).toFixed(2)}</td>
+                  </tr>`).join("")}
+                </tbody>
+              </table>
+            </div>
+            <pre class="code-box">SELECT COUNT(s.sample_id) AS n_samples,
+       ROUND(AVG(cc.count), 2) AS avg_b_cell
+FROM cell_counts AS cc
+JOIN samples AS s ON cc.sample_id = s.sample_id
+JOIN subjects AS sub ON s.subject_id = sub.subject_id
+WHERE sub.condition = 'melanoma'
+  AND sub.sex = 'M'
+  AND sub.response = 'yes'
+  AND s.time_from_treatment_start = 0
+  AND cc.population = 'b_cell';</pre>
+          </div>
+        </section>
+      `;
+    }
+
+    // ---------- TAB 4: LONGITUDINAL ----------
+    function renderTab4(el) {
+      const label = cohortLabel();
+      const C = DATA.c[cohortKey()];
+      const covDesc = C.np > 1 ? "age + sex + project" : "age + sex";
+      const pctIccMax = Math.max(...C.icc.slice(0, 5).map(r => r[4]));
+      const totIcc = C.icc[5][4];
+
+      const panels = POPS.map(p => {
+        const [hVal, noPts, yesPts] = C.tr[p.id];
+        const allY = [hVal, ...noPts.flatMap(a => [a[0] - a[1], a[0] + a[1]]), ...yesPts.flatMap(a => [a[0] - a[1], a[0] + a[1]])];
+        const minY = Math.min(...allY) - 0.35, maxY = Math.max(...allY) + 0.35;
+        const w = 195, h = 195, pL = 42, pR = 14, pT = 26, pB = 28;
+        const xPos = [pL + 16, pL + (w - pL - pR) / 2, w - pR - 16];
+        const yFn = v => pT + (h - pT - pB) - ((v - minY) / (maxY - minY)) * (h - pT - pB);
+        let s = `<text x="${w / 2}" y="16" text-anchor="middle" class="svg-title">${p.name}</text>`;
+        [minY + 0.2 * (maxY - minY), (minY + maxY) / 2, maxY - 0.2 * (maxY - minY)].forEach(t => {
+          const yy = yFn(t);
+          s += `<line x1="${pL}" x2="${w - pR}" y1="${yy}" y2="${yy}" stroke="#e2e8f0" stroke-dasharray="2,2"/>`;
+          s += `<text x="${pL - 6}" y="${yy + 4}" text-anchor="end" class="svg-axis">${t.toFixed(1)}</text>`;
+        });
+        s += `<line x1="${pL}" x2="${w - pR}" y1="${yFn(hVal)}" y2="${yFn(hVal)}" stroke="${C_REF}" stroke-dasharray="4,3" stroke-width="1.3"/>`;
+        [[noPts, C_NO, "Non-responder"], [yesPts, C_YES, "Responder"]].forEach(([pts, col, lbl]) => {
+          const dPath = pts.map((pt, i) => `${i === 0 ? "M" : "L"}${xPos[i]},${yFn(pt[0])}`).join(" ");
+          s += `<path d="${dPath}" fill="none" stroke="${col}" stroke-width="2.1"/>`;
+          pts.forEach((pt, i) => {
+            const cx = xPos[i], cy = yFn(pt[0]), lo = yFn(pt[0] - pt[1]), hi = yFn(pt[0] + pt[1]);
+            const tipStr = esc(`<b>${p.name} (Day ${[0, 7, 14][i]})</b><br>${lbl}: ${pt[0].toFixed(2)}% &plusmn; ${pt[1].toFixed(2)}%<br>Healthy mean: ${hVal.toFixed(2)}%`);
+            s += `<g data-tip="${tipStr}" style="cursor:pointer">
+              <line x1="${cx}" x2="${cx}" y1="${lo}" y2="${hi}" stroke="${col}" stroke-width="1.4"/>
+              <line x1="${cx - 4}" x2="${cx + 4}" y1="${lo}" y2="${lo}" stroke="${col}" stroke-width="1.2"/>
+              <line x1="${cx - 4}" x2="${cx + 4}" y1="${hi}" y2="${hi}" stroke="${col}" stroke-width="1.2"/>
+              <circle cx="${cx}" cy="${cy}" r="4.2" fill="${col}"/>
+            </g>`;
+          });
+        });
+        ["D0", "D7", "D14"].forEach((d, i) => {
+          s += `<text x="${xPos[i]}" y="${h - 8}" text-anchor="middle" class="svg-axis">${d}</text>`;
+        });
+        return `<div style="background:var(--bg-subtle);border:1px solid var(--border);border-radius:6px;padding:6px;"><svg viewBox="0 0 ${w} ${h}">${s}</svg></div>`;
+      }).join("");
+
+      el.innerHTML = `
+        <div class="callout">
+          Pooling all timepoints blurs <strong>baseline patient selection (Day 0)</strong> with <strong>on-treatment pharmacodynamic response (Days 7 &amp; 14)</strong>.
+          Below are mean &plusmn; 95% CI relative-frequency trajectories for <strong>${esc(label)}</strong> (dashed gray = healthy ${state.st} reference mean).
+        </div>
+
+        <section class="card">
+          <div class="card-header">
+            <h2>Mean Immune Trajectories Across Days 0, 7, and 14 (%)</h2>
+            <div class="legend">
+              <span class="legend-item"><span class="swatch-line" style="background:${C_NO}"></span>Non-responder</span>
+              <span class="legend-item"><span class="swatch-line" style="background:${C_YES}"></span>Responder</span>
+              <span class="legend-item"><span class="swatch-dash"></span>Healthy mean</span>
+            </div>
+          </div>
+          <div class="grid-5">${panels}</div>
+        </section>
+
+        <div class="grid-12">
+          <section class="card span-7">
+            <div class="card-header">
+              <div>
+                <h2>Covariate-Adjusted Cluster-Robust Interactions</h2>
+                <p class="card-sub">Model: <code>y ~ response * C(timepoint) + ${covDesc}</code> with subject-clustered (Liang-Zeger sandwich) standard errors.</p>
+              </div>
+            </div>
+            <div class="table-wrap table-scroll">
+              <table>
+                <thead><tr><th>Population</th><th>Term</th><th class="right">Coef</th><th class="right">Cluster SE</th><th class="right">p</th><th class="right">q</th></tr></thead>
+                <tbody>
+                  ${C.cl.map(r => `<tr class="${r[6] < 0.05 ? "row-sig" : ""}">
+                    <td>${esc(r[0])}</td>
+                    <td>${esc(r[1])}</td>
+                    <td class="right num mono">${signed(r[2], 3)}</td>
+                    <td class="right num mono">${Number(r[3]).toFixed(3)}</td>
+                    <td class="right num mono">${fmtP(r[6])}</td>
+                    <td class="right num mono">${fmtP(r[7])}</td>
+                  </tr>`).join("")}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="card span-5">
+            <div class="card-header">
+              <h2>Within-Subject ICC Diagnostics</h2>
+            </div>
+            <div class="callout amber" style="margin-bottom:12px;font-size:12.5px;">
+              Empirical within-subject correlations are near zero for population % (max ICC = <strong>${pctIccMax.toFixed(3)}</strong>; total count ICC = <strong>${totIcc.toFixed(3)}</strong>).
+              Naive random-intercept LMMs hit the singular zero-variance boundary; cluster-robust sandwich SEs stay valid under arbitrary correlation.
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Metric</th><th class="right">r(D0,D7)</th><th class="right">r(D0,D14)</th><th class="right">ICC(1)</th></tr></thead>
+                <tbody>
+                  ${C.icc.map(r => `<tr>
+                    <td>${esc(r[0])}</td>
+                    <td class="right num mono">${signed(r[1], 3)}</td>
+                    <td class="right num mono">${signed(r[2], 3)}</td>
+                    <td class="right num mono">${Number(r[4]).toFixed(3)}</td>
+                  </tr>`).join("")}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      `;
+    }
+
+    // ---------- TAB 5: COMPOSITIONAL & CELLULARITY ----------
+    function build3BoxSVG(boxes, title, yFmt) {
+      const svgW = 400, svgH = 260, pL = 56, pR = 16, pT = 34, pB = 34;
+      const allV = boxes.flatMap(b => [b[0], b[4]]);
+      const minY = Math.min(...allV) * 0.96, maxY = Math.max(...allV) * 1.04;
+      const yFn = v => pT + (svgH - pT - pB) - ((v - minY) / (maxY - minY)) * (svgH - pT - pB);
+      let g = `<text x="${pL}" y="19" class="svg-title">${esc(title)}</text>`;
+      for (let i = 0; i <= 4; i++) {
+        const val = minY + (i / 4) * (maxY - minY);
+        const yy = yFn(val);
+        g += `<line x1="${pL}" x2="${svgW - pR}" y1="${yy}" y2="${yy}" stroke="#e2e8f0" stroke-dasharray="3,3"/>`;
+        g += `<text x="${pL - 8}" y="${yy + 4}" text-anchor="end" class="svg-axis">${yFmt(val)}</text>`;
+      }
+      const meta = [["Healthy", C_REF], ["Non-resp.", C_NO], ["Responder", C_YES]];
+      const step = (svgW - pL - pR) / 3;
+      boxes.forEach((b, i) => {
+        const [mn, q1, med, q3, mx, mean] = b;
+        const cx = pL + (i + 0.5) * step, [lbl, col] = meta[i];
+        const tipStr = esc(`<b>${lbl}</b><br>Mean: ${yFmt(mean)}<br>Median: ${yFmt(med)}<br>IQR: ${yFmt(q1)} &ndash; ${yFmt(q3)}`);
+        g += `<g data-tip="${tipStr}" style="cursor:pointer">
+          <line x1="${cx}" x2="${cx}" y1="${yFn(mn)}" y2="${yFn(mx)}" stroke="${col}" stroke-width="1.6"/>
+          <line x1="${cx - 12}" x2="${cx + 12}" y1="${yFn(mn)}" y2="${yFn(mn)}" stroke="${col}" stroke-width="1.5"/>
+          <line x1="${cx - 12}" x2="${cx + 12}" y1="${yFn(mx)}" y2="${yFn(mx)}" stroke="${col}" stroke-width="1.5"/>
+          <rect x="${cx - 20}" y="${yFn(q3)}" width="40" height="${Math.max(2, yFn(q1) - yFn(q3))}" fill="${col}" fill-opacity="0.22" stroke="${col}" stroke-width="1.6" rx="2"/>
+          <line x1="${cx - 20}" x2="${cx + 20}" y1="${yFn(med)}" y2="${yFn(med)}" stroke="${col}" stroke-width="2.4"/>
+        </g><text x="${cx}" y="${svgH - 10}" text-anchor="middle">${lbl}</text>`;
+      });
+      return `<svg viewBox="0 0 ${svgW} ${svgH}">${g}</svg>`;
+    }
+
+    function renderTab5(el) {
+      const label = cohortLabel();
+      const C = DATA.c[cohortKey()];
+      const [ty, tn, th, tp, tauc] = C.coda.tm;
+      const [ay, an, ah, ap, aauc] = C.coda.am;
+
+      // 2D joint scatter
+      const sw = 840, sh = 295, sL = 56, sR = 20, sT = 32, sB = 42;
+      const xs = C.coda.sc.map(p => p[0]), ys = C.coda.sc.map(p => p[1]);
+      const minX = Math.min(...xs, th) - 1500, maxX = Math.max(...xs, th) + 1500;
+      const minY = 0, maxY = Math.max(...ys, 1.0) * 1.08;
+      const xF = v => sL + ((v - minX) / (maxX - minX)) * (sw - sL - sR);
+      const yF = v => sT + (sh - sT - sB) - ((v - minY) / (maxY - minY)) * (sh - sT - sB);
+      let sg = `<text x="${sL}" y="19" class="svg-title">Baseline Joint Geometry: Total Cellularity vs. Aitchison Dispersion (${esc(label)}, Day 0)</text>`;
+      [0.2, 0.5, 0.8, 1.1].filter(t => t <= maxY).forEach(t => {
+        sg += `<line x1="${sL}" x2="${sw - sR}" y1="${yF(t)}" y2="${yF(t)}" stroke="#e2e8f0" stroke-dasharray="3,3"/>`;
+        sg += `<text x="${sL - 8}" y="${yF(t) + 4}" text-anchor="end" class="svg-axis">${t.toFixed(1)}</text>`;
+      });
+      [90000, 95000, 100000, 105000, 110000, 115000].filter(t => t >= minX && t <= maxX).forEach(t => {
+        sg += `<text x="${xF(t)}" y="${sh - 14}" text-anchor="middle" class="svg-axis">${(t / 1000).toFixed(0)}k</text>`;
+      });
+      sg += `<line x1="${xF(th)}" x2="${xF(th)}" y1="${sT}" y2="${sh - sB}" stroke="${C_REF}" stroke-dasharray="4,3"/>`;
+      sg += `<line x1="${sL}" x2="${sw - sR}" y1="${yF(ah)}" y2="${yF(ah)}" stroke="${C_REF}" stroke-dasharray="4,3"/>`;
+      C.coda.sc.forEach(([x, y, r]) => {
+        const col = r ? C_YES : C_NO;
+        const tipStr = esc(`<b>${r ? "Responder" : "Non-responder"}</b><br>Total cells: ${fmtNum(x)}<br>Aitchison dist: ${y.toFixed(3)}`);
+        sg += `<circle cx="${xF(x)}" cy="${yF(y)}" r="4.2" fill="${col}" fill-opacity="0.72" data-tip="${tipStr}" style="cursor:pointer"/>`;
+      });
+
+      // Cross-cohort 8-arm bar chart
+      const cw = 840, ch = 265, cL = 48, cR = 16, cT = 32, cB = 54;
+      const cyF = v => cT + (ch - cT - cB) - ((v - 0.42) / (0.76 - 0.42)) * (ch - cT - cB);
+      let cg = `<text x="${cL}" y="19" class="svg-title">Baseline (Day 0) Discrimination Across All 8 Trial Arms (Univariate ROC-AUC)</text>`;
+      [0.45, 0.50, 0.60, 0.70].forEach(t => {
+        cg += `<line x1="${cL}" x2="${cw - cR}" y1="${cyF(t)}" y2="${cyF(t)}" stroke="${t === 0.5 ? C_REF : "#e2e8f0"}" stroke-dasharray="${t === 0.5 ? "5,3" : "3,3"}"/>`;
+        cg += `<text x="${cL - 8}" y="${cyF(t) + 4}" text-anchor="end" class="svg-axis">${t.toFixed(2)}</text>`;
+      });
+      const cStep = (cw - cL - cR) / DATA.cross.length;
+      DATA.cross.forEach((r, i) => {
+        const cx = cL + (i + 0.5) * cStep;
+        const isCurr = r[0] === state.cond && r[1] === state.st && r[2] === state.trt;
+        if (isCurr) {
+          cg += `<rect x="${cx - cStep * 0.44}" y="${cT}" width="${cStep * 0.88}" height="${ch - cT - cB}" fill="#eff6ff" rx="4"/>`;
+        }
+        const lbl = `${r[0].slice(0, 3).toUpperCase()} ${r[1]} ${r[2].slice(0, 4)}`;
+        [[r[7], cx - 15, C_ACC, "Total count"], [r[11], cx + 2, C_YES, "Aitchison dist"]].forEach(([v, x, col, m]) => {
+          const y = cyF(v), h = Math.max(2, cyF(0.42) - y);
+          const tipStr = esc(`<b>${r[0]} | ${r[1]} | ${r[2]}</b><br>${m} AUC: ${v.toFixed(3)}`);
+          cg += `<rect x="${x}" y="${y}" width="14" height="${h}" fill="${col}" rx="2" data-tip="${tipStr}" style="cursor:pointer"/>`;
+        });
+        cg += `<text x="${cx}" y="${ch - 20}" text-anchor="middle" style="${isCurr ? "font-weight:700;fill:#1a2332;" : ""}">${lbl}</text>`;
+      });
+
+      el.innerHTML = `
+        <div class="callout">
+          <p><strong>Why univariate relative % misses baseline structure (${esc(label)}):</strong></p>
+          <p>1. <strong>Total immune cellularity:</strong> Responders average <strong>${fmtNum(ty)}</strong> cells vs. <strong>${fmtNum(tn)}</strong> in non-responders (&Delta; = <strong>${ty - tn >= 0 ? "+" : ""}${fmtNum(ty - tn)}</strong>; MWU <em>p</em> = ${fmtP(tp)}; AUC = <strong>${tauc.toFixed(3)}</strong>). Dividing by <code>total_count</code> cancels this shift.</p>
+          <p>2. <strong>Compositional dispersion (Aitchison distance):</strong> Strictly in relative CLR space, responders sit at <strong>${ay.toFixed(3)}</strong> vs. <strong>${an.toFixed(3)}</strong> in non-responders (healthy ${state.st}: ${ah.toFixed(3)}; MWU <em>p</em> = ${fmtP(ap)}; AUC = <strong>${aauc.toFixed(3)}</strong>).</p>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">${build3BoxSVG(C.coda.tb, "A. Baseline Total Cellularity (Day 0)", v => (v / 1000).toFixed(0) + "k")}</div>
+          <div class="card">${build3BoxSVG(C.coda.ab, "B. Baseline Aitchison Dispersion (Day 0)", v => Number(v).toFixed(2))}</div>
+        </div>
+
+        <section class="card">
+          <div class="svg-scroll"><svg viewBox="0 0 ${sw} ${sh}" style="min-width:600px;">${sg}</svg></div>
+          <div class="legend" style="margin-top:8px;">
+            <span class="legend-item"><span class="swatch-dot" style="background:${C_YES}"></span>Responder</span>
+            <span class="legend-item"><span class="swatch-dot" style="background:${C_NO}"></span>Non-responder</span>
+            <span class="legend-item"><span class="swatch-dash"></span>Healthy ${state.st} reference means</span>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-header">
+            <h2>Cross-Cohort Baseline Specificity: Pan-Treatment Cellularity vs. Miraclib-Enriched Dispersion</h2>
+            <div class="legend">
+              <span class="legend-item"><span class="swatch" style="background:${C_ACC}"></span>Total cell count AUC</span>
+              <span class="legend-item"><span class="swatch" style="background:${C_YES}"></span>Aitchison dispersion AUC</span>
+            </div>
+          </div>
+          <div class="svg-scroll" style="margin-bottom:12px;"><svg viewBox="0 0 ${cw} ${ch}" style="min-width:640px;">${cg}</svg></div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Condition</th><th>Type</th><th>Drug</th><th class="right">n (Yes/No)</th><th class="right">Total AUC (q)</th><th class="right">Aitchison AUC (q)</th></tr>
+              </thead>
+              <tbody>
+                ${DATA.cross.map(r => {
+                  const isCurr = r[0] === state.cond && r[1] === state.st && r[2] === state.trt;
+                  return `<tr class="${isCurr ? "row-active" : ""}">
+                    <td>${esc(r[0])}</td>
+                    <td>${esc(r[1])}</td>
+                    <td><strong>${esc(r[2])}</strong></td>
+                    <td class="right num">${r[3]} / ${r[4]}</td>
+                    <td class="right num mono">${r[7].toFixed(3)} (${fmtP(r[8])})</td>
+                    <td class="right num mono" style="${r[12] < 0.05 ? "font-weight:700;color:var(--primary);" : ""}">${r[11].toFixed(3)} (${fmtP(r[12])})</td>
+                  </tr>`;
+                }).join("")}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      `;
+    }
+
+    // ---------- TAB 6: PREDICTIVE MODELING, POWER & BRIEF ----------
+    function renderTab6(el) {
+      const label = cohortLabel();
+      const C = DATA.c[cohortKey()];
+      const M = C.mod;
+      const cv = M.cv;
+      const shortNames = ["Day 0 % only", "Day 0 % + Aitchison", "Day 0 CLR + total + disp.", "Day 0 + Day 7 + deltas"];
+      const rocCols = [C_REF, C_AMB, C_ACC, C_YES];
+
+      // ROC SVG
+      const rw = 440, rh = 340, rL = 48, rR = 16, rT = 30, rB = 42;
+      const rx = v => rL + v * (rw - rL - rR);
+      const ry = v => rT + (rh - rT - rB) - v * (rh - rT - rB);
+      let rg = `<text x="${rL}" y="18" class="svg-title">5-Fold Subject-Level CV ROC (n = ${C.nu})</text>`;
+      [0, 0.2, 0.4, 0.6, 0.8, 1.0].forEach(t => {
+        rg += `<line x1="${rL}" x2="${rw - rR}" y1="${ry(t)}" y2="${ry(t)}" stroke="#e2e8f0" stroke-dasharray="3,3"/>`;
+        rg += `<text x="${rL - 8}" y="${ry(t) + 4}" text-anchor="end" class="svg-axis">${t.toFixed(1)}</text>`;
+        rg += `<text x="${rx(t)}" y="${rh - 18}" text-anchor="middle" class="svg-axis">${t.toFixed(1)}</text>`;
+      });
+      rg += `<line x1="${rx(0)}" y1="${ry(0)}" x2="${rx(1)}" y2="${ry(1)}" stroke="${C_REF}" stroke-dasharray="5,4"/>`;
+      M.roc.forEach(([name, auc, pts], i) => {
+        const path = pts.map((p, j) => `${j === 0 ? "M" : "L"}${rx(p[0])},${ry(p[1])}`).join(" ");
+        rg += `<path d="${path}" fill="none" stroke="${rocCols[i]}" stroke-width="2.4"/>`;
+      });
+      rg += `<rect x="${rw - 216}" y="${rh - 144}" width="196" height="94" fill="#ffffff" fill-opacity="0.95" stroke="#e2e8f0" rx="4"/>`;
+      M.roc.forEach(([name, auc], i) => {
+        const ly = rh - 125 + i * 21;
+        rg += `<line x1="${rw - 206}" x2="${rw - 190}" y1="${ly - 4}" y2="${ly - 4}" stroke="${rocCols[i]}" stroke-width="2.5"/>`;
+        rg += `<text x="${rw - 184}" y="${ly}" style="font-size:11px;">${shortNames[i]} (${auc.toFixed(3)})</text>`;
+      });
+
+      // Feature importance horizontal bars SVG
+      const impKeys = Object.keys(M.imp);
+      if (!impKeys.includes(state.impModel)) state.impModel = impKeys[0];
+      const imps = M.imp[state.impModel];
+      const iw = 445, ih = 305, iL = 192, iR = 46, iT = 22, iB = 34;
+      const vals = imps.map(x => x[1]);
+      const maxA = Math.max(...vals.map(Math.abs), 0.2);
+      const minX = Math.min(0, ...vals) - maxA * 0.34;
+      const maxX = Math.max(0, ...vals) + maxA * 0.34;
+      const ix = v => iL + ((v - minX) / (maxX - minX)) * (iw - iL - iR);
+      let ig = `<line x1="${ix(0)}" x2="${ix(0)}" y1="${iT}" y2="${ih - iB}" stroke="${C_REF}" stroke-width="1"/>`;
+      const rowH = (ih - iT - iB) / imps.length;
+      imps.forEach(([lbl, val], i) => {
+        const y = iT + i * rowH + 4;
+        const bh = Math.max(12, rowH - 8);
+        const x0 = ix(0), xv = ix(val);
+        const bx = Math.min(x0, xv), bw = Math.max(2, Math.abs(xv - x0));
+        const col = val >= 0 ? C_YES : C_NO;
+        const shortLbl = lbl.length > 27 ? lbl.slice(0, 26) + "…" : lbl;
+        const tipStr = esc(`<b>${lbl}</b><br>Std. log-odds: ${signed(val, 3)}`);
+        ig += `<g data-tip="${tipStr}" style="cursor:pointer">
+          <text x="${iL - 8}" y="${y + bh / 2 + 4}" text-anchor="end">${esc(shortLbl)}</text>
+          <rect x="${bx}" y="${y}" width="${bw}" height="${bh}" fill="${col}" rx="2"/>
+          <text x="${val >= 0 ? xv + 5 : xv - 5}" y="${y + bh / 2 + 4}" text-anchor="${val >= 0 ? "start" : "end"}" class="svg-val">${signed(val, 2)}</text>
+        </g>`;
+      });
+      ig += `<text x="${(iL + iw - iR) / 2}" y="${ih - 8}" text-anchor="middle" class="svg-axis">Std. log-odds (per +1 SD)</text>`;
+
+      let lopoHtml = "";
+      if (M.lopo.length) {
+        lopoHtml = `<section class="card">
+          <div class="card-header">
+            <div>
+              <h2>External Site Validation: Leave-One-Project-Out (prj1 &harr; prj3)</h2>
+              <p class="card-sub">Trained exclusively on one clinical project and evaluated on the held-out second project with zero data leakage.</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Train Project</th><th>Held-Out Test</th><th>Feature Set</th><th class="right">LR AUC</th><th class="right">RF AUC</th></tr></thead>
+              <tbody>
+                ${M.lopo.map(r => `<tr>
+                  <td class="mono">${esc(r[0])} (n=${r[2]})</td>
+                  <td class="mono">${esc(r[1])} (n=${r[3]})</td>
+                  <td>${esc(r[4])}</td>
+                  <td class="right num mono"><strong>${r[5].toFixed(3)}</strong></td>
+                  <td class="right num mono">${r[6].toFixed(3)}</td>
+                </tr>`).join("")}
+              </tbody>
+            </table>
+          </div>
+        </section>`;
+      } else {
+        lopoHtml = `<div class="callout subtle">
+          <strong>Leave-One-Project-Out Validation:</strong> All <code>WB</code> samples belong to a single clinical project (<code>prj2</code>), so cross-site LOPO validation applies to multi-project <code>PBMC</code> cohorts (<code>prj1</code> &harr; <code>prj3</code>).
+        </div>`;
+      }
+
+      function feasBadge(f) {
+        const low = String(f).toLowerCase();
+        if (low.includes("1b/2") || (low.includes("feasible") && !low.includes("infeasible"))) {
+          return `<span class="badge badge-high">${esc(f)}</span>`;
+        }
+        if (low.includes("2b/3") || low.includes("moderate") || low.includes("borderline")) {
+          return `<span class="badge badge-mod">${esc(f)}</span>`;
+        }
+        return `<span class="badge badge-low">${esc(f)}</span>`;
+      }
+
+      el.innerHTML = `
+        <div class="grid-4">
+          ${kpiCard("Day 0 Relative % Only", `AUC ${cv[0][2].toFixed(3)}`, "Baseline chance level")}
+          ${kpiCard("+ Aitchison Dispersion", `AUC ${cv[1][2].toFixed(3)}`, `${signed(cv[1][7], 3)} vs % only (p=${fmtP(cv[1][8])})`)}
+          ${kpiCard("+ Total Cellularity & CLR", `AUC ${cv[2][2].toFixed(3)}`, `${signed(cv[2][7], 3)} vs % only (p=${fmtP(cv[2][8])})`)}
+          ${kpiCard("+ Day 7 Early Monitoring", `AUC ${cv[3][2].toFixed(3)}`, `Random Forest: ${cv[3][6].toFixed(3)}`)}
+        </div>
+
+        <div class="grid-2">
+          <section class="card">
+            <svg viewBox="0 0 ${rw} ${rh}">${rg}</svg>
+          </section>
+          <section class="card">
+            <div class="card-header">
+              <h2>Standardized Feature Effects</h2>
+              <select id="impSelect" style="max-width:240px;font-size:12px;">
+                ${impKeys.map(k => `<option value="${esc(k)}" ${state.impModel === k ? "selected" : ""}>${esc(k)}</option>`).join("")}
+              </select>
+            </div>
+            <svg viewBox="0 0 ${iw} ${ih}">${ig}</svg>
+          </section>
+        </div>
+
+        <section class="card">
+          <div class="card-header">
+            <div>
+              <h2>5-Fold Subject-Level Cross-Validation Summary (${esc(label)})</h2>
+              <p class="card-sub">All preprocessing (CLR healthy centroid, z-scaling) is fit strictly inside each training fold. 1,000-draw stratified bootstrap CIs and paired &Delta;AUC p-values.</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Feature Set</th>
+                  <th class="right"># Feat.</th>
+                  <th class="right">LR AUC (95% CI)</th>
+                  <th class="right">Brier</th>
+                  <th class="right">RF AUC</th>
+                  <th class="right">&Delta;AUC vs %</th>
+                  <th class="right">Boot. p</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${cv.map((r, idx) => `<tr class="${idx === cv.length - 1 ? "row-sig" : ""}">
+                  <td>${esc(r[0])}</td>
+                  <td class="right num">${r[1]}</td>
+                  <td class="right num mono"><strong>${r[2].toFixed(3)}</strong> (${r[3].toFixed(3)}–${r[4].toFixed(3)})</td>
+                  <td class="right num mono">${r[5].toFixed(4)}</td>
+                  <td class="right num mono">${r[6].toFixed(3)}</td>
+                  <td class="right num mono">${signed(r[7], 3)}</td>
+                  <td class="right num mono">${fmtP(r[8])}</td>
+                </tr>`).join("")}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        ${lopoHtml}
+
+        <section class="card">
+          <div class="card-header">
+            <div>
+              <h2>Prospective Phase 2 Trial Sizing (80% Power, Two-Sided &alpha; = 0.05)</h2>
+              <p class="card-sub">Required subjects per arm (responder vs. non-responder) to detect each candidate biomarker signal in a prospective validation cohort.</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Candidate Biomarker</th>
+                  <th>Timing</th>
+                  <th class="right">Cohen's d</th>
+                  <th class="right">Req. n / arm (80%)</th>
+                  <th class="right">Power @ n=30/arm</th>
+                  <th class="right">Power @ n=50/arm</th>
+                  <th>Phase 2 Feasibility</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${M.pwr.map(r => `<tr>
+                  <td><strong>${esc(r[0])}</strong></td>
+                  <td>${esc(r[1])}</td>
+                  <td class="right num mono">${signed(r[2], 3)}</td>
+                  <td class="right num mono">${r[3] !== null ? fmtNum(r[3]) : ">100k"}</td>
+                  <td class="right num mono">${Number(r[4]).toFixed(1)}%</td>
+                  <td class="right num mono">${Number(r[5]).toFixed(1)}%</td>
+                  <td>${feasBadge(r[6])}</td>
+                </tr>`).join("")}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-header">
+            <div>
+              <h2>Sponsor Summary Brief (${esc(label)})</h2>
+              <p class="card-sub">One-page clinical brief formatted for Bob Loblaw &amp; Barry Zuckerkorn, generated directly from the pipeline.</p>
+            </div>
+            <button id="btnBrief" class="action-btn" type="button">Download Sponsor Brief (.md)</button>
+          </div>
+          <details>
+            <summary>Preview 1-page markdown brief inline</summary>
+            <pre class="brief-box">${esc(C.brief)}</pre>
+          </details>
+        </section>
+      `;
+
+      document.getElementById("impSelect").addEventListener("change", e => {
+        state.impModel = e.target.value;
+        renderTab6(el);
+      });
+      document.getElementById("btnBrief").addEventListener("click", () => {
+        const fn = `clinical_summary_${state.cond}_${state.trt}_${state.st}.md`;
+        downloadText(fn, C.brief, "text/markdown;charset=utf-8");
+      });
+    }
+
+    function render() {
+      if (!DATA) return;
+      const el = document.getElementById("panel");
+      if (state.tab === "t1") renderTab1(el);
+      else if (state.tab === "t2") renderTab2(el);
+      else if (state.tab === "t3") renderTab3(el);
+      else if (state.tab === "t4") renderTab4(el);
+      else if (state.tab === "t5") renderTab5(el);
+      else if (state.tab === "t6") renderTab6(el);
+    }
+
+    // Wire top controls
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.tab = btn.dataset.tab;
+        document.querySelectorAll(".tab-btn").forEach(b => b.setAttribute("aria-selected", String(b === btn)));
+        render();
+      });
+    });
+
+    ["selCond", "selTrt", "selSt"].forEach(id => {
+      document.getElementById(id).addEventListener("change", () => {
+        state.cond = document.getElementById("selCond").value;
+        state.trt = document.getElementById("selTrt").value;
+        state.st = document.getElementById("selSt").value;
+        render();
+      });
+    });
+
+    // Load precomputed data bundle
+    fetch("./data.json")
+      .then(res => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
+      .then(json => {
+        DATA = json;
+        render();
+      })
+      .catch(err => {
+        document.getElementById("panel").innerHTML =
+          `<div class="callout amber"><strong>Could not load dashboard data bundle:</strong> ${esc(err.message)}</div>`;
+      });
+  })();
+  </script>
+</body>
+</html>
