@@ -529,3 +529,162 @@ def analyze_cellularity_and_dispersion(wide_all_df: pd.DataFrame) -> dict[str, p
         "cross_cohort_baseline": cross_cohort_df,
         "healthy_reference": healthy_ref,
     }
+
+
+def analyze_site_and_matrix_qc(wide_all_df: pd.DataFrame) -> dict[str, pd.DataFrame]:
+    """Evaluate inter-site batch drift (prj1 vs prj3) and matrix concordance (PBMC vs WB).
+
+    Uses untreated healthy controls at Day 0 so biological disease/drug effects do not
+    confound assay-level site or preservation comparisons.
+    """
+    df = (
+        wide_all_df
+        if "aitchison_dist" in wide_all_df.columns
+        else add_compositional_features(wide_all_df)
+    )
+    h0 = df[(df["condition"] == "healthy") & (df["time_from_treatment_start"] == 0)]
+
+    metrics = [(f"{p}_pct", f"{POPULATION_DISPLAY[p]} (%)") for p in POPULATION_ORDER] + [
+        ("total_count", "Total cell count"),
+        ("aitchison_dist", "Aitchison distance"),
+    ]
+
+    def _run_pair(
+        grp_a: pd.DataFrame,
+        grp_b: pd.DataFrame,
+        label_a: str,
+        label_b: str,
+    ) -> pd.DataFrame:
+        if grp_a.empty or grp_b.empty:
+            return pd.DataFrame()
+        rows: list[dict[str, Any]] = []
+        for col, label in metrics:
+            a = grp_a[col].to_numpy(dtype=float)
+            b = grp_b[col].to_numpy(dtype=float)
+            _, p_welch = stats.ttest_ind(a, b, equal_var=False)
+            _, p_mwu = stats.mannwhitneyu(a, b, alternative="two-sided")
+            rows.append(
+                {
+                    "metric": col,
+                    "label": label,
+                    "group_a": label_a,
+                    "group_b": label_b,
+                    "n_a": int(len(a)),
+                    "n_b": int(len(b)),
+                    "mean_a": float(np.mean(a)),
+                    "sd_a": float(np.std(a, ddof=1)),
+                    "mean_b": float(np.mean(b)),
+                    "sd_b": float(np.std(b, ddof=1)),
+                    "diff_mean": float(np.mean(a) - np.mean(b)),
+                    "hedges_g": _hedges_g(a, b),
+                    "p_welch": float(p_welch),
+                    "p_mwu": float(p_mwu),
+                }
+            )
+        out = pd.DataFrame(rows)
+        out["q_welch"] = _safe_fdr(out["p_welch"])
+        out["q_mwu"] = _safe_fdr(out["p_mwu"])
+        return out
+
+    site_pbmc_df = _run_pair(
+        h0[(h0["sample_type"] == "PBMC") & (h0["project"] == "prj1")],
+        h0[(h0["sample_type"] == "PBMC") & (h0["project"] == "prj3")],
+        "prj1 (PBMC)",
+        "prj3 (PBMC)",
+    )
+    matrix_df = _run_pair(
+        h0[h0["sample_type"] == "PBMC"],
+        h0[h0["sample_type"] == "WB"],
+        "PBMC (prj1, prj3)",
+        "WB (prj2)",
+    )
+    return {
+        "site_pbmc_qc": site_pbmc_df,
+        "matrix_concordance": matrix_df,
+    }
+
+
+def compute_prospective_trial_power(
+    wide_cohort_df: pd.DataFrame,
+    *,
+    composite_oof_scores: np.ndarray | None = None,
+    composite_labels: np.ndarray | None = None,
+    alpha: float = 0.05,
+    target_power: float = 0.80,
+) -> pd.DataFrame:
+    """Translate observed biomarker effect sizes into prospective Phase 2 trial sizing.
+
+    Computes two-sample standardized effect size (|Cohen's d|), required subjects per
+    arm for 80% power at two-sided alpha = 0.05, and achieved power at typical early-
+    phase cohort sizes (n = 30 and n = 50 per arm).
+    """
+    from statsmodels.stats.power import TTestIndPower
+
+    df = (
+        wide_cohort_df
+        if "aitchison_dist" in wide_cohort_df.columns
+        else add_compositional_features(wide_cohort_df)
+    )
+    t0 = df[df["time_from_treatment_start"] == 0]
+    t7 = df[df["time_from_treatment_start"] == 7]
+    power_calc = TTestIndPower()
+
+    def _cohens_d(a: np.ndarray, b: np.ndarray) -> float:
+        na, nb = len(a), len(b)
+        if na < 2 or nb < 2:
+            return 0.0
+        pooled_var = ((na - 1) * np.var(a, ddof=1) + (nb - 1) * np.var(b, ddof=1)) / (
+            na + nb - 2
+        )
+        if pooled_var <= 0:
+            return 0.0
+        return float(abs(np.mean(a) - np.mean(b)) / np.sqrt(pooled_var))
+
+    def _size_row(name: str, timing: str, a: np.ndarray, b: np.ndarray) -> dict[str, Any]:
+        d = _cohens_d(a, b)
+        if d >= 0.02:
+            n_arm = int(np.ceil(power_calc.solve_power(effect_size=d, power=target_power, alpha=alpha)))
+        else:
+            n_arm = None
+        p30 = float(power_calc.solve_power(effect_size=d, nobs1=30, alpha=alpha))
+        p50 = float(power_calc.solve_power(effect_size=d, nobs1=50, alpha=alpha))
+        feasibility = (
+            "Phase 1b/2 feasible"
+            if (n_arm is not None and n_arm <= 50)
+            else ("Phase 2b/3 sized" if (n_arm is not None and n_arm <= 200) else "Underpowered standalone")
+        )
+        return {
+            "biomarker": name,
+            "timing": timing,
+            "cohens_d": d,
+            "n_per_arm_80pct": n_arm,
+            "power_n30_per_arm": p30,
+            "power_n50_per_arm": p50,
+            "feasibility": feasibility,
+        }
+
+    candidates = [
+        ("CD4+ T cell % (baseline)", "Day 0", t0, "cd4_t_cell_pct"),
+        ("CD4+ T cell % (early on-tx)", "Day 7", t7, "cd4_t_cell_pct"),
+        ("Aitchison dispersion", "Day 0", t0, "aitchison_dist"),
+        ("Total immune cell count", "Day 0", t0, "total_count"),
+    ]
+    rows: list[dict[str, Any]] = []
+    for name, timing, sub, col in candidates:
+        y = sub[sub["response"] == "yes"][col].to_numpy(dtype=float)
+        n = sub[sub["response"] == "no"][col].to_numpy(dtype=float)
+        if len(y) >= 2 and len(n) >= 2:
+            rows.append(_size_row(name, timing, y, n))
+
+    if composite_oof_scores is not None and composite_labels is not None:
+        clipped = np.clip(composite_oof_scores, 1e-4, 1.0 - 1e-4)
+        log_odds = np.log(clipped / (1.0 - clipped))
+        y_sc = log_odds[composite_labels == 1]
+        n_sc = log_odds[composite_labels == 0]
+        if len(y_sc) >= 2 and len(n_sc) >= 2:
+            rows.append(
+                _size_row("Composite OOF score (D0 + D7)", "Day 0 + Day 7", y_sc, n_sc)
+            )
+
+    return pd.DataFrame(rows)
+

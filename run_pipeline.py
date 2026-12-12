@@ -32,9 +32,11 @@ from analysis.queries import (
     get_study_design_matrix,
     get_summary_frequencies,
 )
+from analysis.report import build_clinical_summary_markdown
 from analysis.stats import (
     add_compositional_features,
     analyze_cellularity_and_dispersion,
+    analyze_site_and_matrix_qc,
     compare_by_timepoint,
     compare_responders_pooled,
     compare_responders_subject_level,
@@ -72,11 +74,15 @@ def run_all(
     )
 
     # Part 2: Initial Analysis - Data Overview
-    print("[2/5] Exporting Part 2 per-sample relative frequency table...")
+    print("[2/5] Exporting Part 2 per-sample relative frequency table & assay QC...")
     summary_df = get_summary_frequencies(db_path)
     summary_df.to_csv(output_dir / "part2_summary_frequencies.csv", index=False)
     design_df = get_study_design_matrix(db_path)
     design_df.to_csv(output_dir / "study_design_matrix.csv", index=False)
+    wide_all = add_compositional_features(get_sample_wide(db_path))
+    site_qc = analyze_site_and_matrix_qc(wide_all)
+    site_qc["site_pbmc_qc"].to_csv(output_dir / "qc_site_pbmc_batch.csv", index=False)
+    site_qc["matrix_concordance"].to_csv(output_dir / "qc_pbmc_vs_wb_concordance.csv", index=False)
     print(f"      Wrote {len(summary_df):,} frequency rows to outputs/part2_summary_frequencies.csv.")
 
     # Part 3: Statistical Analysis (core + repeated-measures & longitudinal rigor)
@@ -88,7 +94,6 @@ def run_all(
         sample_type="PBMC",
         require_response=True,
     )
-    wide_all = add_compositional_features(get_sample_wide(db_path))
     wide_mel = wide_all[
         (wide_all["condition"] == "melanoma")
         & (wide_all["treatment"] == "miraclib")
@@ -143,8 +148,8 @@ def run_all(
         f"Melanoma male responder mean B cells at t=0: {avg_b:.2f}"
     )
 
-    # Extended: Compositional masking + subject-level predictive modeling
-    print("[5/5] Running compositional masking & subject-level response modeling...")
+    # Extended: Compositional masking, subject-level modeling, Phase 2 power & sponsor brief
+    print("[5/5] Running compositional masking, subject-level modeling & sponsor brief...")
     coda = analyze_cellularity_and_dispersion(wide_all)
     coda["melanoma_miraclib_by_timepoint"].to_csv(
         output_dir / "compositional_cellularity_by_timepoint.csv", index=False
@@ -160,6 +165,7 @@ def run_all(
     modeling = run_response_modeling(wide_all)
     modeling["cv_summary"].to_csv(output_dir / "modeling_cv_summary.csv", index=False)
     modeling["lopo_validation"].to_csv(output_dir / "modeling_lopo_validation.csv", index=False)
+    modeling["prospective_power"].to_csv(output_dir / "modeling_prospective_power.csv", index=False)
     modeling_payload = {
         "n_subjects": modeling["n_subjects"],
         "cv_summary": _df_to_records(modeling["cv_summary"]),
@@ -168,13 +174,28 @@ def run_all(
             k: _df_to_records(v) for k, v in modeling["feature_importance"].items()
         },
         "lopo_validation": _df_to_records(modeling["lopo_validation"]),
+        "prospective_power": _df_to_records(modeling["prospective_power"]),
     }
     (output_dir / "modeling_results.json").write_text(
         json.dumps(modeling_payload, indent=2), encoding="utf-8"
     )
     save_roc_comparison_plot(modeling, figures_dir / "predictive_roc_curves.png")
 
-    print("Pipeline complete. All outputs written to outputs/.")
+    sponsor_md = build_clinical_summary_markdown(
+        condition="melanoma",
+        treatment="miraclib",
+        sample_type="PBMC",
+        pooled_stats=pooled_stats,
+        subject_stats=subject_stats,
+        by_tp_pct=tp_pct_stats,
+        coda_by_tp=coda["melanoma_miraclib_by_timepoint"],
+        site_qc=site_qc,
+        modeling=modeling,
+        part4_payload=part4_payload,
+    )
+    (output_dir / "clinical_summary.md").write_text(sponsor_md, encoding="utf-8")
+
+    print("Pipeline complete. All outputs written to outputs/ (including outputs/clinical_summary.md).")
     return {
         "db_counts": db_counts,
         "pooled_stats": pooled_stats,

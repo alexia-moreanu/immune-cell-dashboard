@@ -113,6 +113,24 @@ A purely pooled relative-frequency analysis answers Bob's initial question, but 
    - Once Aitchison dispersion is engineered explicitly, a transparent linear logistic model matches a nonlinear Random Forest at baseline (`0.678` vs. `0.690`).
    - **Leave-One-Project-Out validation** (train on `prj1` -> test on held-out `prj3`, and vice versa) confirms zero site overfitting: baseline LR AUC holds at `0.673` / `0.677`, and early on-treatment LR AUC reaches `0.701` / `0.719` (`RF 0.701 / 0.752`).
 
+4. **Assay & Multi-Site Quality Control (`PBMC` vs. `WB` and `prj1` vs. `prj3`)**
+   - Evaluated strictly on untreated healthy donors at Day 0 to avoid confounding assay QC with disease or drug effects:
+     - **Inter-site PBMC consistency (`prj1` vs. `prj3`):** No batch drift across any of the 5 TBNKM populations, total cell count (`p = 0.37`), or Aitchison distance (`p = 0.59`; minimum Welch `p = 0.127`, all FDR `q >= 0.05`), validating pooled multi-site analysis.
+     - **Sample-matrix preservation concordance (`PBMC` vs. `WB`):** Healthy Day-0 reference ranges match closely between PBMC (`prj1`, `prj3`) and Whole Blood (`prj2`) across all 7 metrics (minimum Welch `p = 0.107`; total cell count `99,901` vs. `99,972`, `p = 0.90`).
+
+5. **Prospective Phase 2 Trial Sizing & Automated Sponsor Brief**
+   - Translating observed melanoma PBMC miraclib effect sizes into two-arm prospective sample sizes (`80%` power, two-sided $\alpha = 0.05$) distinguishes statistical significance in a large cohort ($n = 656$) from feasibility in an early-phase oncology trial ($n = 30\text{–}50$/arm):
+
+   | Candidate Biomarker | Timing | `|Cohen's d|` | n / Arm (80% Power) | Power @ n=30/arm | Power @ n=50/arm | Trial Feasibility |
+   |---|---|---:|---:|---:|---:|---|
+   | CD4+ T cell % (baseline) | Day 0 | `0.029` | 18,456 | 5.1% | 5.2% | Underpowered standalone |
+   | CD4+ T cell % (early on-tx) | Day 7 | `0.202` | 387 | 12.0% | 17.0% | Underpowered standalone |
+   | Aitchison dispersion | Day 0 | `0.359` | 123 | 27.7% | 42.7% | Phase 2b/3 sized |
+   | Total immune cell count | Day 0 | `0.611` | 44 | 64.3% | 85.6% | Phase 1b/2 feasible |
+   | Composite OOF score (D0 + D7) | Day 0 + Day 7 | `0.862` | 23 | 90.7% | 99.0% | Phase 1b/2 feasible |
+
+   - `make pipeline` automatically writes a self-contained 1-page sponsor memo to `outputs/clinical_summary.md` (also downloadable live for any cohort from Tab 6 of the dashboard).
+
 ---
 
 ## Repository Structure
@@ -129,9 +147,10 @@ A purely pooled relative-frequency analysis answers Bob's initial question, but 
 │   └── config.toml          # Clean light scientific theme & headless Codespaces defaults
 ├── analysis/
 │   ├── queries.py           # Parameterized SQLite queries for Parts 2-4 & cohort exploration
-│   ├── stats.py             # Pooled, subject-level, timepoint, cluster-robust & CLR/Aitchison stats
+│   ├── stats.py             # Pooled, subject-level, timepoint, cluster-robust, QC, power & CLR stats
 │   ├── modeling.py          # Subject-level CV, bootstrap CIs, feature effects & LOPO validation
+│   ├── report.py            # Auto-generated 1-page clinical sponsor memo (`outputs/clinical_summary.md`)
 │   └── figures.py           # Static high-DPI matplotlib plots exported during `make pipeline`
 └── tests/
-    └── test_pipeline.py     # Pytest checks on schema integrity, SQL counts, CLR math & modeling
+    └── test_pipeline.py     # Pytest checks on schema integrity, SQL counts, QC, power & modeling
 ```

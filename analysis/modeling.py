@@ -335,10 +335,26 @@ def run_response_modeling(
                 )
     lopo_df = pd.DataFrame(lopo_rows)
 
+    from analysis.stats import compute_prospective_trial_power
+
+    cohort_for_power = wide_all_df[
+        (wide_all_df["condition"] == condition)
+        & (wide_all_df["treatment"] == treatment)
+        & (wide_all_df["sample_type"] == sample_type)
+        & (wide_all_df["response"].isin(["yes", "no"]))
+    ]
+    early_key = "Early on-treatment (day 0 + day 7 + deltas)"
+    power_df = compute_prospective_trial_power(
+        cohort_for_power,
+        composite_oof_scores=oof_probs_lr.get(early_key),
+        composite_labels=y,
+    )
+
     return {
         "cv_summary": summary_df,
         "roc_curves": roc_curves,
         "feature_importance": importance_frames,
         "lopo_validation": lopo_df,
+        "prospective_power": power_df,
         "n_subjects": int(len(t0)),
     }

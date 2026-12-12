@@ -27,11 +27,13 @@ from analysis.queries import (
     get_study_design_matrix,
     get_summary_frequencies,
 )
+from analysis.report import build_clinical_summary_markdown
 from analysis.stats import (
     POPULATION_DISPLAY,
     POPULATION_ORDER,
     add_compositional_features,
     analyze_cellularity_and_dispersion,
+    analyze_site_and_matrix_qc,
     compare_by_timepoint,
     compare_responders_pooled,
     compare_responders_subject_level,
@@ -214,6 +216,7 @@ def _load_core_tables(db_mtime: float) -> dict[str, object]:
     wide_all = add_compositional_features(get_sample_wide(DEFAULT_DB_PATH))
     part4 = get_part4_baseline_subset(DEFAULT_DB_PATH)
     coda = analyze_cellularity_and_dispersion(wide_all)
+    site_qc = analyze_site_and_matrix_qc(wide_all)
     return {
         "db_counts": db_counts,
         "summary_df": summary_df,
@@ -221,6 +224,7 @@ def _load_core_tables(db_mtime: float) -> dict[str, object]:
         "wide_all": wide_all,
         "part4": part4,
         "coda": coda,
+        "site_qc": site_qc,
     }
 
 
@@ -260,15 +264,17 @@ def _load_modeling(
         and precomputed.stat().st_mtime >= db_mtime
     ):
         payload = json.loads(precomputed.read_text(encoding="utf-8"))
-        return {
-            "n_subjects": payload["n_subjects"],
-            "cv_summary": pd.DataFrame(payload["cv_summary"]),
-            "roc_curves": payload["roc_curves"],
-            "feature_importance": {
-                k: pd.DataFrame(v) for k, v in payload["feature_importance"].items()
-            },
-            "lopo_validation": pd.DataFrame(payload["lopo_validation"]),
-        }
+        if "prospective_power" in payload:
+            return {
+                "n_subjects": payload["n_subjects"],
+                "cv_summary": pd.DataFrame(payload["cv_summary"]),
+                "roc_curves": payload["roc_curves"],
+                "feature_importance": {
+                    k: pd.DataFrame(v) for k, v in payload["feature_importance"].items()
+                },
+                "lopo_validation": pd.DataFrame(payload["lopo_validation"]),
+                "prospective_power": pd.DataFrame(payload["prospective_power"]),
+            }
 
     wide_all = add_compositional_features(get_sample_wide(DEFAULT_DB_PATH))
     return run_response_modeling(
@@ -288,6 +294,7 @@ def main() -> None:
     wide_all: pd.DataFrame = core["wide_all"]
     part4: dict[str, object] = core["part4"]
     coda: dict[str, pd.DataFrame] = core["coda"]
+    site_qc: dict[str, pd.DataFrame] = core["site_qc"]
 
     # Sidebar: global cohort selector (defaults strictly to Part 3 assignment cohort)
     with st.sidebar:
@@ -448,6 +455,66 @@ def main() -> None:
                 width="stretch",
                 theme=None,
             )
+
+        with st.expander(
+            "Assay & Multi-Site QC: Inter-Site Batch Check (prj1 vs. prj3) & Matrix Concordance (PBMC vs. WB)"
+        ):
+            site_df = site_qc["site_pbmc_qc"]
+            mat_df = site_qc["matrix_concordance"]
+            st.caption(
+                "Evaluated strictly on untreated healthy donors at Day 0 so disease/drug biology does not confound "
+                "site or sample-matrix QC. Both checks confirm zero batch drift across PBMC sites (`prj1` vs. `prj3`) "
+                "and full TBNKM concordance between `PBMC` and Whole Blood (`WB`, `prj2`)."
+            )
+            qc1, qc2 = st.columns(2)
+            with qc1:
+                st.markdown("**Inter-Site PBMC Batch Check (`prj1` vs. `prj3`, Healthy Day 0)**")
+                st.dataframe(
+                    site_df[["label", "mean_a", "mean_b", "hedges_g", "p_welch", "q_welch"]].rename(
+                        columns={
+                            "label": "Metric",
+                            "mean_a": "prj1 Mean",
+                            "mean_b": "prj3 Mean",
+                            "hedges_g": "Hedges' g",
+                            "p_welch": "Welch p",
+                            "q_welch": "FDR q",
+                        }
+                    ).style.format(
+                        {
+                            "prj1 Mean": "{:.2f}",
+                            "prj3 Mean": "{:.2f}",
+                            "Hedges' g": "{:+.3f}",
+                            "Welch p": _fmt_p,
+                            "FDR q": _fmt_p,
+                        }
+                    ),
+                    width="stretch",
+                    hide_index=True,
+                )
+            with qc2:
+                st.markdown("**Matrix Concordance (`PBMC` vs. `WB`, Healthy Day 0)**")
+                st.dataframe(
+                    mat_df[["label", "mean_a", "mean_b", "hedges_g", "p_welch", "q_welch"]].rename(
+                        columns={
+                            "label": "Metric",
+                            "mean_a": "PBMC Mean",
+                            "mean_b": "WB Mean",
+                            "hedges_g": "Hedges' g",
+                            "p_welch": "Welch p",
+                            "q_welch": "FDR q",
+                        }
+                    ).style.format(
+                        {
+                            "PBMC Mean": "{:.2f}",
+                            "WB Mean": "{:.2f}",
+                            "Hedges' g": "{:+.3f}",
+                            "Welch p": _fmt_p,
+                            "FDR q": _fmt_p,
+                        }
+                    ),
+                    width="stretch",
+                    hide_index=True,
+                )
 
     # ------------------------------------------------------------------
     # TAB 2: PART 3 - RESPONDER STATISTICAL ANALYSIS
@@ -1509,6 +1576,81 @@ WHERE sub.condition = 'melanoma'
                 f"All `{sample_type}` samples belong to a single clinical project (`prj2`), so cross-project "
                 "external validation requires a multi-project sample type (`PBMC`: `prj1` <-> `prj3`)."
             )
+
+        power_df: pd.DataFrame = mod.get("prospective_power", pd.DataFrame())
+        if not power_df.empty:
+            st.divider()
+            st.subheader("Prospective Phase 2 Trial Sizing (80% Power, Two-Sided alpha = 0.05)")
+            st.caption(
+                "Translates observed effect sizes (|Cohen's d|) into required subjects per arm for a prospective "
+                "two-arm validation study. Distinguishes statistically significant effects in large Phase 3 cohorts "
+                "from biomarkers feasible in a 30–50 patient/arm Phase 1b/2 trial."
+            )
+            disp_power = power_df.copy()
+            disp_power["n_per_arm_80pct"] = disp_power["n_per_arm_80pct"].map(
+                lambda v: f"{int(v):,}" if pd.notna(v) else ">10,000"
+            )
+            disp_power["power_n30_per_arm"] = disp_power["power_n30_per_arm"] * 100.0
+            disp_power["power_n50_per_arm"] = disp_power["power_n50_per_arm"] * 100.0
+            st.dataframe(
+                disp_power.rename(
+                    columns={
+                        "biomarker": "Candidate Biomarker",
+                        "timing": "Timing",
+                        "cohens_d": "|Cohen's d|",
+                        "n_per_arm_80pct": "n / Arm (80% Power)",
+                        "power_n30_per_arm": "Power @ n=30/arm",
+                        "power_n50_per_arm": "Power @ n=50/arm",
+                        "feasibility": "Trial Feasibility",
+                    }
+                ).style.format(
+                    {
+                        "|Cohen's d|": "{:.3f}",
+                        "Power @ n=30/arm": "{:.1f}%",
+                        "Power @ n=50/arm": "{:.1f}%",
+                    }
+                ),
+                width="stretch",
+                hide_index=True,
+            )
+
+        st.divider()
+        brief_col1, brief_col2 = st.columns([2.6, 1.0])
+        brief_col1.markdown(
+            "**Sponsor Clinical Brief:** Export a 1-page markdown summary of the active cohort's responder "
+            "statistics, assay QC, CV performance, and Phase 2 trial sizing."
+        )
+        tp_pct_active = compare_by_timepoint(cohort_wide, metric_suffix="pct")
+        p4_for_brief = (
+            {
+                "total_baseline_samples": int(len(part4["samples"])),
+                "by_project": part4["by_project"].to_dict(orient="records"),
+                "by_response": part4["by_response"].to_dict(orient="records"),
+                "by_sex": part4["by_sex"].to_dict(orient="records"),
+                "melanoma_male_responder_b_cell_t0": part4["melanoma_male_bcell"],
+            }
+            if is_primary
+            else None
+        )
+        brief_md = build_clinical_summary_markdown(
+            condition=condition,
+            treatment=treatment,
+            sample_type=sample_type,
+            pooled_stats=pooled_stats,
+            subject_stats=subject_stats,
+            by_tp_pct=tp_pct_active,
+            coda_by_tp=coda["melanoma_miraclib_by_timepoint"],
+            site_qc=site_qc,
+            modeling=mod,
+            part4_payload=p4_for_brief,
+        )
+        brief_col2.download_button(
+            "Download Sponsor Brief (.md)",
+            data=brief_md.encode("utf-8"),
+            file_name=f"clinical_summary_{condition}_{sample_type}_{treatment}.md",
+            mime="text/markdown",
+            width="stretch",
+        )
 
 
 if __name__ == "__main__":

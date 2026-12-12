@@ -194,3 +194,59 @@ def test_single_project_wb_cohort_and_clr_zero_guard(db_path: Path) -> None:
     clr_zero = add_compositional_features(sample_zero)
     assert np.isfinite(clr_zero[[f"{p}_clr" for p in POPULATION_ORDER]].to_numpy()).all()
 
+
+def test_site_and_matrix_qc_and_trial_power_and_report(db_path: Path) -> None:
+    from analysis.modeling import run_response_modeling
+    from analysis.report import build_clinical_summary_markdown
+    from analysis.stats import (
+        analyze_cellularity_and_dispersion,
+        analyze_site_and_matrix_qc,
+        compare_by_timepoint,
+    )
+
+    wide_all = add_compositional_features(get_sample_wide(db_path))
+    qc = analyze_site_and_matrix_qc(wide_all)
+    assert len(qc["site_pbmc_qc"]) == 7
+    assert len(qc["matrix_concordance"]) == 7
+    assert (qc["site_pbmc_qc"]["q_welch"] >= 0.05).all()
+    assert (qc["matrix_concordance"]["q_welch"] >= 0.05).all()
+
+    mod = run_response_modeling(wide_all, condition="melanoma", treatment="miraclib", sample_type="PBMC")
+    power_df = mod["prospective_power"].set_index("biomarker")
+    assert len(power_df) == 5
+    assert power_df.loc["Total immune cell count", "n_per_arm_80pct"] <= 50
+    assert power_df.loc["Composite OOF score (D0 + D7)", "n_per_arm_80pct"] < power_df.loc["Total immune cell count", "n_per_arm_80pct"]
+
+    enriched = get_enriched_frequencies(
+        db_path, condition="melanoma", treatment="miraclib", sample_type="PBMC", require_response=True
+    )
+    wide_mel = wide_all[
+        (wide_all["condition"] == "melanoma")
+        & (wide_all["treatment"] == "miraclib")
+        & (wide_all["sample_type"] == "PBMC")
+    ]
+    p4 = get_part4_baseline_subset(db_path)
+    p4_payload = {
+        "total_baseline_samples": len(p4["samples"]),
+        "by_project": p4["by_project"].to_dict(orient="records"),
+        "by_response": p4["by_response"].to_dict(orient="records"),
+        "by_sex": p4["by_sex"].to_dict(orient="records"),
+        "melanoma_male_responder_b_cell_t0": p4["melanoma_male_bcell"],
+    }
+    md = build_clinical_summary_markdown(
+        condition="melanoma",
+        treatment="miraclib",
+        sample_type="PBMC",
+        pooled_stats=compare_responders_pooled(enriched),
+        subject_stats=compare_responders_subject_level(enriched),
+        by_tp_pct=compare_by_timepoint(wide_mel, "pct"),
+        coda_by_tp=analyze_cellularity_and_dispersion(wide_all)["melanoma_miraclib_by_timepoint"],
+        site_qc=qc,
+        modeling=mod,
+        part4_payload=p4_payload,
+    )
+    assert "10206.15" in md
+    assert "CD4+ T cells" in md
+    assert "Prospective Phase 2 Trial Sizing" in md
+
+
