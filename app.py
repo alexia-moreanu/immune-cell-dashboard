@@ -15,6 +15,7 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
+from scipy import stats as scipy_stats
 import streamlit as st
 
 from analysis.modeling import run_response_modeling
@@ -47,6 +48,12 @@ COLOR_ACCENT = "#2563EB"
 COLOR_AMBER = "#D97706"
 COLOR_INK = "#1A2332"
 COLOR_GRID = "#E2E8F0"
+
+SCALE_OPTIONS: dict[str, tuple[str, str]] = {
+    "Relative frequency (%)": ("pct", "Relative frequency (%)"),
+    "Centered Log-Ratio (CLR)": ("clr", "Centered Log-Ratio (CLR)"),
+    "Absolute cell count": ("count", "Cell count"),
+}
 
 st.set_page_config(
     page_title="Loblaw Bio | Immune Cell Trial Dashboard",
@@ -386,15 +393,21 @@ def main() -> None:
             data=filtered_summary.to_csv(index=False).encode("utf-8"),
             file_name="part2_summary_frequencies.csv",
             mime="text/csv",
+            disabled=filtered_summary.empty,
             width="stretch",
         )
 
-        st.dataframe(
-            filtered_summary.head(500).style.format({"total_count": "{:,}", "count": "{:,}", "percentage": "{:.2f}%"}),
-            width="stretch",
-            hide_index=True,
-            height=340,
-        )
+        if filtered_summary.empty:
+            st.info("No samples match the current filters.")
+        else:
+            st.dataframe(
+                filtered_summary.head(500).style.format(
+                    {"total_count": "{:,}", "count": "{:,}", "percentage": "{:.2f}%"}
+                ),
+                width="stretch",
+                hide_index=True,
+                height=340,
+            )
 
         st.divider()
         col_left, col_right = st.columns([1.15, 1.0])
@@ -463,17 +476,12 @@ def main() -> None:
         )
         scale_choice = ctrl2.radio(
             "Measurement scale",
-            ["Relative frequency (%)", "CLR (compositional log-ratio)", "Absolute cell count"],
+            list(SCALE_OPTIONS.keys()),
             horizontal=False,
         )
-        show_points = ctrl3.checkbox("Overlay subsampled points", value=False)
+        show_points = ctrl3.checkbox("Overlay sample points", value=False)
 
-        suffix_map = {
-            "Relative frequency (%)": ("pct", "Relative frequency (%)"),
-            "CLR (compositional log-ratio)": ("clr", "Centered Log-Ratio (CLR)"),
-            "Absolute cell count": ("count", "Cell count"),
-        }
-        metric_suffix, y_axis_label = suffix_map[scale_choice]
+        metric_suffix, y_axis_label = SCALE_OPTIONS[scale_choice]
 
         # Build long frame matching selected scale & aggregation
         melt_cols = [f"{p}_{metric_suffix}" for p in POPULATION_ORDER]
@@ -510,7 +518,9 @@ def main() -> None:
             st.plotly_chart(_style_plotly(fig_box, height=450, top_margin=82), width="stretch", theme=None)
 
         elif view_mode == "Stratified by day (0, 7, 14)":
-            plot_long["Day"] = plot_long["time_from_treatment_start"].map({0: "Day 0 (Baseline)", 7: "Day 7", 14: "Day 14"})
+            sorted_days = sorted(int(d) for d in cohort_wide["time_from_treatment_start"].unique())
+            day_labels = {d: ("Day 0 (Baseline)" if d == 0 else f"Day {d}") for d in sorted_days}
+            plot_long["Day"] = plot_long["time_from_treatment_start"].astype(int).map(day_labels)
             stats_table = compare_by_timepoint(cohort_wide, metric_suffix=metric_suffix)
             fig_box = px.box(
                 plot_long,
@@ -521,10 +531,10 @@ def main() -> None:
                 category_orders={
                     "Population": [POPULATION_DISPLAY[p] for p in POPULATION_ORDER],
                     "Response": ["Non-responder", "Responder"],
-                    "Day": ["Day 0 (Baseline)", "Day 7", "Day 14"],
+                    "Day": [day_labels[d] for d in sorted_days],
                 },
                 color_discrete_map={"Responder": COLOR_YES, "Non-responder": COLOR_NO},
-                points="outliers",
+                points="outliers" if not show_points else "all",
                 title=f"By-Day {y_axis_label} (n = {cohort_wide['subject'].nunique()} subjects / day)",
             )
             fig_box.for_each_annotation(lambda a: a.update(text=a.text.split("=")[-1]))
@@ -552,32 +562,70 @@ def main() -> None:
             fig_box.update_yaxes(title=y_axis_label)
             st.plotly_chart(_style_plotly(fig_box, height=450, top_margin=82), width="stretch", theme=None)
 
-        # Scientific narrative tailored to the primary cohort or current view
-        if is_primary and view_mode == "Pooled samples (Part 3 default)" and metric_suffix == "pct":
-            cd4 = pooled_stats.set_index("population").loc["cd4_t_cell"]
-            st.markdown(
-                f"""
-                <div class="finding-box">
-                <strong>Primary Statistical Conclusion (Melanoma PBMC, Miraclib):</strong>
-                Among the five immune populations, <strong>CD4+ T cells</strong> are the only subset with a statistically
-                significant mean elevation in responders (<strong>{cd4['mean_yes']:.2f}%</strong> vs.
-                <strong>{cd4['mean_no']:.2f}%</strong>; Δ = <strong>+{cd4['diff_mean']:.2f} pp</strong>;
-                Welch <em>p</em> = {cd4['p_welch']:.4f}, BH-FDR <em>q</em> = {cd4['q_welch']:.4f};
-                Mann-Whitney <em>p</em> = {cd4['p_mwu']:.4f}, <em>q</em> = {cd4['q_mwu']:.4f};
-                Cliff's δ = {cd4['cliffs_delta']:+.3f}). Subject-level aggregation (n = 656 unique patients) confirms the same
-                result (Welch <em>p</em> = 0.0045, <em>q</em> = 0.0226).
-                <br><br>
-                <strong>Two critical caveats for clinical translation:</strong>
-                (1) Stratified analysis (<em>Longitudinal Dynamics</em> tab) shows this CD4+ T-cell elevation is absent at
-                baseline (Day 0, <em>p</em> = 0.71) and emerges on treatment at Days 7 and 14 — making it an <em>early
-                pharmacodynamic response marker</em> rather than a baseline selection marker.
-                (2) Four of five populations (CD8+ T, monocytes, NK, and B cells) exhibit significantly higher
-                <strong>variance</strong> in responders (Levene BH-FDR <em>q</em> &lt; 0.05), reflecting baseline compositional
-                dispersion examined in the <em>Compositional &amp; Cellularity</em> tab.
-                </div>
-                """,
-                unsafe_allow_html=True,
+        # Data-driven statistical narrative matching the active cohort & scale
+        if view_mode == "Pooled samples (Part 3 default)" and metric_suffix == "pct":
+            sig_mean = pooled_stats[pooled_stats["sig_welch_fdr"]]
+            sig_var = pooled_stats[pooled_stats["sig_levene_fdr"]]
+            subj_idx = subject_stats.set_index("population")
+            day0_pct = compare_by_timepoint(cohort_wide, metric_suffix="pct")
+            day0_idx = (
+                day0_pct[day0_pct["timepoint"] == 0].set_index("population")
+                if not day0_pct.empty and (day0_pct["timepoint"] == 0).any()
+                else pd.DataFrame()
             )
+            cohort_label = f"{condition.capitalize()} {sample_type}, {treatment.capitalize()}"
+            n_subj_active = int(cohort_wide["subject"].nunique())
+
+            if not sig_mean.empty:
+                lead = sig_mean.sort_values("p_welch").iloc[0]
+                lead_pop = lead["population"]
+                lead_subj = subj_idx.loc[lead_pop]
+                sig_names = ", ".join(sig_mean["display_name"].tolist())
+                day0_note = ""
+                if not day0_idx.empty and lead_pop in day0_idx.index:
+                    d0_p = float(day0_idx.loc[lead_pop, "p_welch"])
+                    day0_note = (
+                        f"(1) Stratified analysis (<em>Longitudinal Dynamics</em> tab) shows {lead['display_name']} "
+                        f"at baseline (Day 0) has Welch <em>p</em> = {_fmt_p(d0_p)} — separating pre-treatment "
+                        f"prediction from on-treatment pharmacodynamic shifts (Days 7 and 14). "
+                    )
+                var_note = (
+                    f"(2) {len(sig_var)} of 5 populations ({', '.join(sig_var['display_name'].tolist())}) show "
+                    f"significant variance differences (Levene BH-FDR <em>q</em> &lt; 0.05), explored in "
+                    f"<em>Compositional &amp; Cellularity</em>."
+                    if not sig_var.empty
+                    else "(2) No population shows FDR-significant variance heteroscedasticity (Levene <em>q</em> &ge; 0.05) in this arm."
+                )
+                st.markdown(
+                    f"""
+                    <div class="finding-box">
+                    <strong>Statistical Conclusion ({cohort_label}):</strong>
+                    FDR-significant mean relative-frequency shifts (Welch BH-FDR <em>q</em> &lt; 0.05):
+                    <strong>{sig_names}</strong>. Top shift: <strong>{lead['display_name']}</strong>
+                    (<strong>{lead['mean_yes']:.2f}%</strong> vs. <strong>{lead['mean_no']:.2f}%</strong>;
+                    Δ = <strong>{lead['diff_mean']:+.2f} pp</strong>;
+                    Welch <em>p</em> = {_fmt_p(lead['p_welch'])}, <em>q</em> = {_fmt_p(lead['q_welch'])};
+                    Mann-Whitney <em>p</em> = {_fmt_p(lead['p_mwu'])}, <em>q</em> = {_fmt_p(lead['q_mwu'])};
+                    Cliff's δ = {lead['cliffs_delta']:+.3f}). Subject-level aggregation (n = {n_subj_active} unique patients)
+                    gives Welch <em>p</em> = {_fmt_p(lead_subj['p_welch'])}, <em>q</em> = {_fmt_p(lead_subj['q_welch'])}.
+                    <br><br>
+                    <strong>Clinical &amp; distributional context:</strong> {day0_note}{var_note}
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+            else:
+                st.markdown(
+                    f"""
+                    <div class="finding-box">
+                    <strong>Statistical Conclusion ({cohort_label}):</strong>
+                    No immune cell population reaches FDR-adjusted significance in pooled relative frequency
+                    (all Welch BH-FDR <em>q</em> &ge; 0.05 across n = {len(cohort_wide):,} samples / {n_subj_active} subjects).
+                    Check <em>Compositional &amp; Cellularity</em> for baseline total-count and Aitchison dispersion effects in this arm.
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
 
         st.subheader("Statistical Summary Table")
         display_cols = [
@@ -638,18 +686,25 @@ def main() -> None:
 
         st.dataframe(pretty_table.style.format(fmt_dict), width="stretch", hide_index=True)
 
-        with st.expander("Sensitivity Check: Pooled vs. Subject-Level Averaged Tests (Pseudoreplication Control)"):
+        active_subject_stats = compare_responders_subject_level(
+            plot_long.rename(columns={"value": "metric_val"}), value_col="metric_val"
+        )
+        n_tp = int(cohort_wide["time_from_treatment_start"].nunique())
+        diff_fmt = "{:+.4f}" if metric_suffix == "clr" else "{:+.2f}"
+        with st.expander(
+            f"Sensitivity Check: Subject-Level Averaged Tests ({y_axis_label}, Pseudoreplication Control)"
+        ):
             st.caption(
-                "Each subject contributes 3 longitudinal samples (days 0, 7, 14). Averaging per subject reduces n "
-                "from 1,968 samples to 656 strictly independent observations and verifies that inference is not an "
-                "artifact of repeated-measures inflation."
+                f"Each subject contributes {n_tp} longitudinal samples. Averaging per subject reduces n "
+                f"from {len(cohort_wide):,} samples to {cohort_wide['subject'].nunique():,} strictly independent "
+                f"observations and verifies that inference is not an artifact of repeated-measures inflation."
             )
             st.dataframe(
-                subject_stats[
+                active_subject_stats[
                     ["display_name", "n_subjects_yes", "n_subjects_no", "diff_mean", "p_mwu", "q_mwu", "p_welch", "q_welch", "cliffs_delta"]
                 ].style.format(
                     {
-                        "diff_mean": "{:+.2f}",
+                        "diff_mean": diff_fmt,
                         "p_mwu": _fmt_p,
                         "q_mwu": _fmt_p,
                         "p_welch": _fmt_p,
@@ -799,13 +854,12 @@ WHERE sub.condition = 'melanoma'
             f"{condition.capitalize()} | {sample_type} | {treatment.capitalize()}"
         )
         st.markdown(
-            """
+            f"""
             <div class="finding-box">
             Pooling all timepoints blurs two distinct clinical questions: <strong>patient selection before dosing (Day 0)</strong>
-            versus <strong>early pharmacodynamic monitoring after dosing (Days 7 and 14)</strong>.
-            Stratifying by day shows that relative CD4+ T-cell expansion in melanoma PBMC miraclib responders is
-            absent at baseline (Day 0) and emerges after treatment begins (Days 7 and 14), alongside a progressive
-            relative decline in B cells.
+            versus <strong>early pharmacodynamic monitoring after dosing (follow-up days)</strong>.
+            Stratifying the active <strong>{condition} {sample_type} ({treatment})</strong> cohort by day separates
+            baseline differences from on-treatment population trajectories.
             </div>
             """,
             unsafe_allow_html=True,
@@ -813,11 +867,11 @@ WHERE sub.condition = 'melanoma'
 
         traj_scale = st.radio(
             "Trajectory scale",
-            ["Relative frequency (%)", "Centered Log-Ratio (CLR)", "Absolute cell count"],
+            list(SCALE_OPTIONS.keys()),
             horizontal=True,
             key="traj_scale",
         )
-        t_suffix, t_ylabel = suffix_map[traj_scale]
+        t_suffix, t_ylabel = SCALE_OPTIONS[traj_scale]
         show_healthy_ref = st.checkbox("Show healthy reference mean line", value=True)
 
         healthy_same = wide_all[
@@ -831,7 +885,8 @@ WHERE sub.condition = 'melanoma'
             shared_xaxes=True,
             horizontal_spacing=0.075,
         )
-        tps = [0, 7, 14]
+        tps = sorted(int(tp) for tp in cohort_wide["time_from_treatment_start"].unique())
+        tick_labels = [f"D{tp}" for tp in tps]
         for idx, pop in enumerate(POPULATION_ORDER, start=1):
             col = f"{pop}_{t_suffix}"
             for resp_code, label, color in (("no", "Non-responder", COLOR_NO), ("yes", "Responder", COLOR_YES)):
@@ -866,7 +921,7 @@ WHERE sub.condition = 'melanoma'
                     row=1,
                     col=idx,
                 )
-            fig_traj.update_xaxes(tickvals=tps, ticktext=["D0", "D7", "D14"], row=1, col=idx)
+            fig_traj.update_xaxes(tickvals=tps, ticktext=tick_labels, row=1, col=idx)
 
         fig_traj.update_yaxes(title_text=f"Mean {t_ylabel} +/- 95% CI", row=1, col=1)
         st.plotly_chart(
@@ -883,8 +938,9 @@ WHERE sub.condition = 'melanoma'
         c_left, c_right = st.columns([1.25, 1.0])
         with c_left:
             st.subheader("Covariate-Adjusted Cluster-Robust Longitudinal Interactions")
+            cov_desc = "age + sex + project" if cohort_wide["project"].nunique() > 1 else "age + sex"
             st.caption(
-                "Model: `y ~ response * C(timepoint) + age + sex + project` with subject-clustered "
+                f"Model: `y ~ response * C(timepoint) + {cov_desc}` with subject-clustered "
                 "(Liang-Zeger sandwich) standard errors."
             )
             st.dataframe(
@@ -918,38 +974,42 @@ WHERE sub.condition = 'melanoma'
 
         with c_right:
             st.subheader("Repeated-Measures Diagnostics (Within-Subject ICC)")
-            st.markdown(
-                """
-                <div class="caution-box">
-                <strong>Methodological diagnostic:</strong> Empirical within-subject correlations across Days 0, 7, and 14
-                are near zero for population percentages (ICC ≈ 0.00; total count ICC ≈ 0.06). Fitting a naive
-                random-intercept LMM hits the zero-variance boundary (singular random-effect covariance). Using
-                subject-clustered sandwich SEs remains asymptotically valid under arbitrary within-subject correlation
-                without boundary-singularity artifacts.
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
-            st.dataframe(
-                icc_df[["label", "r_day0_day7", "r_day0_day14", "r_day7_day14", "icc_oneway"]].rename(
-                    columns={
-                        "label": "Metric",
-                        "r_day0_day7": "r(D0, D7)",
-                        "r_day0_day14": "r(D0, D14)",
-                        "r_day7_day14": "r(D7, D14)",
-                        "icc_oneway": "ICC(1)",
-                    }
-                ).style.format(
-                    {
-                        "r(D0, D7)": "{:+.3f}",
-                        "r(D0, D14)": "{:+.3f}",
-                        "r(D7, D14)": "{:+.3f}",
-                        "ICC(1)": "{:.3f}",
-                    }
-                ),
-                width="stretch",
-                hide_index=True,
-            )
+            if not icc_df.empty:
+                pct_icc_max = float(icc_df[icc_df["metric"].str.endswith("_pct")]["icc_oneway"].max())
+                tot_icc_rows = icc_df[icc_df["metric"] == "total_count"]["icc_oneway"]
+                tot_icc_val = float(tot_icc_rows.iloc[0]) if not tot_icc_rows.empty else 0.0
+                st.markdown(
+                    f"""
+                    <div class="caution-box">
+                    <strong>Methodological diagnostic:</strong> Empirical within-subject correlations across follow-up days
+                    are near zero for population percentages (max ICC = {pct_icc_max:.3f}; total count ICC = {tot_icc_val:.3f}).
+                    Fitting a naive random-intercept LMM hits the zero-variance boundary (singular random-effect covariance).
+                    Using subject-clustered sandwich SEs remains asymptotically valid under arbitrary within-subject correlation
+                    without boundary-singularity artifacts.
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+                st.dataframe(
+                    icc_df[["label", "r_day0_day7", "r_day0_day14", "r_day7_day14", "icc_oneway"]].rename(
+                        columns={
+                            "label": "Metric",
+                            "r_day0_day7": "r(D0, D7)",
+                            "r_day0_day14": "r(D0, D14)",
+                            "r_day7_day14": "r(D7, D14)",
+                            "icc_oneway": "ICC(1)",
+                        }
+                    ).style.format(
+                        {
+                            "r(D0, D7)": "{:+.3f}",
+                            "r(D0, D14)": "{:+.3f}",
+                            "r(D7, D14)": "{:+.3f}",
+                            "ICC(1)": "{:.3f}",
+                        }
+                    ),
+                    width="stretch",
+                    hide_index=True,
+                )
 
         with st.expander("Within-Subject Paired Trajectories (Difference-in-Differences & Wilcoxon Signed-Rank)"):
             st.dataframe(
@@ -1013,30 +1073,48 @@ WHERE sub.condition = 'melanoma'
     # ------------------------------------------------------------------
     with tabs[4]:
         st.subheader("Compositional Closure, Baseline Cellularity Masking & Aitchison Dispersion")
-        st.markdown(
-            """
-            <div class="finding-box">
-            <strong>Why univariate relative percentages miss baseline predictive structure:</strong>
-            Immune cell percentages lie on a 5-part simplex (summing to 100%). At baseline (Day 0), melanoma PBMC
-            miraclib responders exhibit two strong signals that are completely invisible to univariate mean-percentage tests:
-            <ol style="margin-top:0.45rem;margin-bottom:0.2rem;">
-                <li><strong>Total immune cellularity expansion:</strong> Responders start with ~3,650 more total immune cells
-                than non-responders (101,780 vs. 98,130; Mann-Whitney <em>p</em> = 4.37e-13; univariate AUC = 0.663),
-                distributed proportionally across all five lineages. Normalizing by <code>total_count</code> cancels this shift.</li>
-                <li><strong>Compositional dispersion (Aitchison distance):</strong> Even strictly within pure relative composition
-                (no total counts), responders sit farther from the healthy PBMC centroid in CLR space (0.530 vs. 0.458 vs.
-                healthy 0.335; Mann-Whitney <em>p</em> = 6.30e-6; univariate AUC = 0.602). Because dispersion expands
-                symmetrically into both tails, mean/median tests miss it entirely while Levene's test detects it in 4 of 5 subsets.</li>
-            </ol>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
 
         t0_cohort = cohort_wide[cohort_wide["time_from_treatment_start"] == 0].copy()
         healthy_pbmc = wide_all[
             (wide_all["condition"] == "healthy") & (wide_all["sample_type"] == sample_type)
         ].copy()
+
+        t0_yes = t0_cohort[t0_cohort["response"] == "yes"]
+        t0_no = t0_cohort[t0_cohort["response"] == "no"]
+        u_tot, p_tot = scipy_stats.mannwhitneyu(
+            t0_yes["total_count"], t0_no["total_count"], alternative="two-sided"
+        )
+        auc_tot = float(u_tot / (len(t0_yes) * len(t0_no)))
+        diff_tot = float(t0_yes["total_count"].mean() - t0_no["total_count"].mean())
+
+        u_ait, p_ait = scipy_stats.mannwhitneyu(
+            t0_yes["aitchison_dist"], t0_no["aitchison_dist"], alternative="two-sided"
+        )
+        auc_ait = float(u_ait / (len(t0_yes) * len(t0_no)))
+        h_ait_mean = float(healthy_pbmc["aitchison_dist"].mean()) if not healthy_pbmc.empty else float("nan")
+
+        st.markdown(
+            f"""
+            <div class="finding-box">
+            <strong>Why univariate relative percentages miss baseline predictive structure
+            ({condition.capitalize()} {sample_type}, {treatment.capitalize()}):</strong>
+            Immune cell percentages lie on a 5-part simplex (summing to 100%). At baseline (Day 0), two signals operate
+            outside univariate mean-percentage shifts:
+            <ol style="margin-top:0.45rem;margin-bottom:0.2rem;">
+                <li><strong>Total immune cellularity:</strong> Responders average <strong>{t0_yes['total_count'].mean():,.0f}</strong>
+                total cells vs. <strong>{t0_no['total_count'].mean():,.0f}</strong> in non-responders
+                (Δ = <strong>{diff_tot:+,.0f}</strong>; Mann-Whitney <em>p</em> = {_fmt_p(float(p_tot))};
+                univariate AUC = <strong>{auc_tot:.3f}</strong>). Normalizing by <code>total_count</code> cancels proportional expansion.</li>
+                <li><strong>Compositional dispersion (Aitchison distance):</strong> Strictly within relative composition (CLR space),
+                responders sit at mean distance <strong>{t0_yes['aitchison_dist'].mean():.3f}</strong> vs.
+                <strong>{t0_no['aitchison_dist'].mean():.3f}</strong> in non-responders (healthy {sample_type} mean: {h_ait_mean:.3f};
+                Mann-Whitney <em>p</em> = {_fmt_p(float(p_ait))}; univariate AUC = <strong>{auc_ait:.3f}</strong>). Because symmetric
+                tail dispersion leaves medians unchanged, mean/median tests miss it while Levene's test and CLR geometry capture it.</li>
+            </ol>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
 
         p_left, p_right = st.columns(2)
         with p_left:
@@ -1424,6 +1502,12 @@ WHERE sub.condition = 'melanoma'
                 ).style.format({"LR AUC": "{:.3f}", "RF AUC": "{:.3f}"}),
                 width="stretch",
                 hide_index=True,
+            )
+        else:
+            st.subheader("External Site Validation: Leave-One-Project-Out")
+            st.info(
+                f"All `{sample_type}` samples belong to a single clinical project (`prj2`), so cross-project "
+                "external validation requires a multi-project sample type (`PBMC`: `prj1` <-> `prj3`)."
             )
 
 

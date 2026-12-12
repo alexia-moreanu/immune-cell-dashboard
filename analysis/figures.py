@@ -229,7 +229,16 @@ def save_cellularity_and_dispersion_plot(
 
         ax.set_xticks([0, 1, 2])
         ax.set_xticklabels(["Healthy\nPBMC", "Non-resp.\n(Day 0)", "Responders\n(Day 0)"])
-        ax.set_title(title, fontsize=10, fontweight="bold", pad=8)
+        from scipy import stats as _scipy_stats
+
+        u_stat, p_mwu = _scipy_stats.mannwhitneyu(groups[2], groups[1], alternative="two-sided")
+        auc = u_stat / (len(groups[2]) * len(groups[1]))
+        ax.set_title(
+            f"{title}\n(Resp. vs. Non-resp.: MWU {_format_p(float(p_mwu))}, AUC = {auc:.3f})",
+            fontsize=9.5,
+            fontweight="bold",
+            pad=8,
+        )
         ax.set_ylabel(ylabel)
         ax.yaxis.grid(True, color=COLOR_GRID, linestyle="--", linewidth=0.6)
         ax.spines["top"].set_visible(False)

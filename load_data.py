@@ -128,7 +128,7 @@ def load_database(
     samples: list[tuple[str, str, str, int]] = []
     cell_counts: list[tuple[str, str, int]] = []
 
-    with csv_path.open("r", encoding="utf-8", newline="") as handle:
+    with csv_path.open("r", encoding="utf-8-sig", newline="") as handle:
         reader = csv.DictReader(handle)
         if reader.fieldnames is None:
             raise ValueError(f"CSV file {csv_path} is empty or missing a header row.")
@@ -143,6 +143,8 @@ def load_database(
             condition = row["condition"].strip().lower()
             age = int(row["age"].strip())
             sex = row["sex"].strip().upper()
+            if sex not in {"M", "F"}:
+                raise ValueError(f"Unexpected sex value {sex!r} at row {row_num}")
             treatment = row["treatment"].strip().lower()
             response = _parse_response(row["response"])
             sample_id = row["sample"].strip()
@@ -170,6 +172,9 @@ def load_database(
                         f"Negative cell count ({count}) for sample {sample_id!r}, population {pop!r}"
                     )
                 cell_counts.append((sample_id, pop, count))
+
+    if not samples:
+        raise ValueError(f"CSV file {csv_path} contains a header but no sample rows.")
 
     tmp_path = db_path.with_suffix(db_path.suffix + ".tmp")
     if tmp_path.exists():

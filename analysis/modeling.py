@@ -114,7 +114,7 @@ def _make_rf() -> RandomForestClassifier:
         max_depth=5,
         min_samples_leaf=8,
         random_state=42,
-        n_jobs=-1,
+        n_jobs=1,
     )
 
 
@@ -224,7 +224,9 @@ def run_response_modeling(
         sample_type=sample_type,
     )
 
-    cv = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=42)
+    min_class = int(min(np.sum(y == 0), np.sum(y == 1)))
+    effective_splits = max(2, min(n_splits, min_class))
+    cv = StratifiedKFold(n_splits=effective_splits, shuffle=True, random_state=42)
     summary_rows: list[dict[str, Any]] = []
     roc_curves: dict[str, dict[str, list[float]]] = {}
     oof_probs_lr: dict[str, np.ndarray] = {}

@@ -111,7 +111,7 @@ A purely pooled relative-frequency analysis answers Bob's initial question, but 
    | Early on-treatment: Day 0 + Day 7 + deltas | `0.730` (0.692 – 0.766) | `0.755` | `0.001` |
 
    - Once Aitchison dispersion is engineered explicitly, a transparent linear logistic model matches a nonlinear Random Forest at baseline (`0.678` vs. `0.690`).
-   - **Leave-One-Project-Out validation** (train on `prj1` -> test on held-out `prj3`, and vice versa) confirms zero site overfitting: baseline LR AUC holds at `0.673` / `0.677`, and early on-treatment LR AUC reaches `0.701` / `0.719` (`RF 0.709 / 0.754`).
+   - **Leave-One-Project-Out validation** (train on `prj1` -> test on held-out `prj3`, and vice versa) confirms zero site overfitting: baseline LR AUC holds at `0.673` / `0.677`, and early on-treatment LR AUC reaches `0.701` / `0.719` (`RF 0.701 / 0.752`).
 
 ---
 

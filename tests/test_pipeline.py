@@ -140,3 +140,57 @@ def test_clr_centered_and_subject_feature_uniqueness(db_path: Path) -> None:
     assert len(y) == 656
     assert set(projects.unique()) == {"prj1", "prj3"}
     assert len(feature_sets) == 4
+
+
+def test_sqlite_integrity_and_foreign_key_checks(db_path: Path) -> None:
+    with sqlite3.connect(db_path) as conn:
+        assert conn.execute("PRAGMA integrity_check").fetchall() == [("ok",)]
+        assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
+
+
+def test_load_database_handles_utf8_bom_and_rejects_empty_csv(tmp_path: Path) -> None:
+    header = (
+        "project,subject,condition,age,sex,treatment,response,sample,sample_type,"
+        "time_from_treatment_start,b_cell,cd8_t_cell,cd4_t_cell,nk_cell,monocyte\n"
+    )
+    bom_csv = tmp_path / "bom.csv"
+    bom_csv.write_text(
+        "\ufeff" + header + "prj1,sbj1,melanoma,60,M,miraclib,yes,s1,PBMC,0,10,20,30,15,25\n",
+        encoding="utf-8",
+    )
+    counts = load_database(csv_path=bom_csv, db_path=tmp_path / "bom.db")
+    assert counts["samples"] == 1
+
+    empty_csv = tmp_path / "empty.csv"
+    empty_csv.write_text(header, encoding="utf-8")
+    with pytest.raises(ValueError, match="no sample rows"):
+        load_database(csv_path=empty_csv, db_path=tmp_path / "empty.db")
+
+
+def test_single_project_wb_cohort_and_clr_zero_guard(db_path: Path) -> None:
+    from analysis.modeling import run_response_modeling
+    from analysis.stats import compute_within_subject_deltas, fit_longitudinal_cluster_models
+
+    wide_all = add_compositional_features(get_sample_wide(db_path))
+    wb_mel = wide_all[
+        (wide_all["condition"] == "melanoma")
+        & (wide_all["treatment"] == "miraclib")
+        & (wide_all["sample_type"] == "WB")
+    ]
+    cluster_res = fit_longitudinal_cluster_models(wb_mel, metric_suffix="pct")
+    assert len(cluster_res) == 15
+    assert not cluster_res["p_value"].isna().any()
+
+    deltas = compute_within_subject_deltas(wb_mel)
+    assert not deltas.empty
+
+    mod_wb = run_response_modeling(wide_all, condition="melanoma", treatment="miraclib", sample_type="WB")
+    assert mod_wb["n_subjects"] == 229
+    assert mod_wb["lopo_validation"].empty
+
+    # Verify CLR handles zero cell counts without NaN/inf
+    sample_zero = wide_all.head(5).copy()
+    sample_zero.iloc[0, sample_zero.columns.get_loc("b_cell_count")] = 0
+    clr_zero = add_compositional_features(sample_zero)
+    assert np.isfinite(clr_zero[[f"{p}_clr" for p in POPULATION_ORDER]].to_numpy()).all()
+

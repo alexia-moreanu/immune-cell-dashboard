@@ -118,18 +118,21 @@ def _compare_two_groups(
     u_stat, p_mwu = stats.mannwhitneyu(yes_vals, no_vals, alternative="two-sided")
     t_stat, p_welch = stats.ttest_ind(yes_vals, no_vals, equal_var=False)
     lev_stat, p_levene = stats.levene(yes_vals, no_vals, center="median")
+    sd_yes = float(np.std(yes_vals, ddof=1)) if len(yes_vals) > 1 else float("nan")
+    sd_no = float(np.std(no_vals, ddof=1)) if len(no_vals) > 1 else float("nan")
+    sd_ratio = float(sd_yes / sd_no) if (sd_no and not np.isnan(sd_no)) else float("nan")
     return {
         "mean_yes": float(np.mean(yes_vals)),
-        "sd_yes": float(np.std(yes_vals, ddof=1)),
+        "sd_yes": sd_yes,
         "median_yes": float(np.median(yes_vals)),
         "iqr_yes": float(np.percentile(yes_vals, 75) - np.percentile(yes_vals, 25)),
         "mean_no": float(np.mean(no_vals)),
-        "sd_no": float(np.std(no_vals, ddof=1)),
+        "sd_no": sd_no,
         "median_no": float(np.median(no_vals)),
         "iqr_no": float(np.percentile(no_vals, 75) - np.percentile(no_vals, 25)),
         "diff_mean": float(np.mean(yes_vals) - np.mean(no_vals)),
         "diff_median": float(np.median(yes_vals) - np.median(no_vals)),
-        "sd_ratio": float(np.std(yes_vals, ddof=1) / np.std(no_vals, ddof=1)),
+        "sd_ratio": sd_ratio,
         "u_stat": float(u_stat),
         "p_mwu": float(p_mwu),
         "t_stat": float(t_stat),
@@ -276,6 +279,8 @@ def compute_icc_and_correlations(wide_df: pd.DataFrame) -> pd.DataFrame:
     t7 = wide_df[wide_df["time_from_treatment_start"] == 7].set_index("subject")
     t14 = wide_df[wide_df["time_from_treatment_start"] == 14].set_index("subject")
     common = t0.index.intersection(t7.index).intersection(t14.index)
+    if len(common) < 2:
+        return pd.DataFrame()
 
     rows: list[dict[str, Any]] = []
     targets = [(f"{p}_pct", f"{POPULATION_DISPLAY[p]} (%)") for p in POPULATION_ORDER] + [
@@ -288,7 +293,8 @@ def compute_icc_and_correlations(wide_df: pd.DataFrame) -> pd.DataFrame:
         subj_means = mat.mean(axis=1)
         ms_between = k * np.sum((subj_means - grand_mean) ** 2) / (n_subj - 1)
         ms_within = np.sum((mat - subj_means[:, None]) ** 2) / (n_subj * (k - 1))
-        icc = (ms_between - ms_within) / (ms_between + (k - 1) * ms_within)
+        denom = ms_between + (k - 1) * ms_within
+        icc = (ms_between - ms_within) / denom if denom > 0 else 0.0
 
         rows.append(
             {
@@ -315,11 +321,14 @@ def fit_longitudinal_cluster_models(
     suffering from singular random-effect boundaries when within-subject ICC ~ 0.
     """
     df = wide_df[wide_df["response"].isin(["yes", "no"])].copy()
+    if df.empty:
+        return pd.DataFrame()
     df["resp"] = (df["response"] == "yes").astype(int)
     df["timepoint"] = df["time_from_treatment_start"].astype(int)
 
     include_project = df["project"].nunique() > 1
     include_sex = df["sex"].nunique() > 1
+    followups = sorted(int(tp) for tp in df["timepoint"].unique() if int(tp) > 0)
 
     cov_terms = ["age"]
     if include_sex:
@@ -327,6 +336,10 @@ def fit_longitudinal_cluster_models(
     if include_project:
         cov_terms.append("C(project)")
     rhs = f"resp * C(timepoint) + {' + '.join(cov_terms)}"
+
+    term_map = [("Baseline responder offset (day 0)", "resp")] + [
+        (f"Responder x Day {tp} interaction", f"resp:C(timepoint)[T.{tp}]") for tp in followups
+    ]
 
     rows: list[dict[str, Any]] = []
     for pop in POPULATION_ORDER:
@@ -337,11 +350,6 @@ def fit_longitudinal_cluster_models(
         )
         ci = fit.conf_int()
 
-        term_map = [
-            ("Baseline responder offset (day 0)", "resp"),
-            ("Responder x Day 7 interaction", "resp:C(timepoint)[T.7]"),
-            ("Responder x Day 14 interaction", "resp:C(timepoint)[T.14]"),
-        ]
         for label, term in term_map:
             if term not in fit.params:
                 continue
@@ -365,16 +373,28 @@ def fit_longitudinal_cluster_models(
     return out
 
 
+def _safe_wilcoxon(vals: np.ndarray) -> float:
+    if len(vals) == 0 or np.all(vals == 0):
+        return 1.0
+    _, p_val = stats.wilcoxon(vals)
+    return float(p_val)
+
+
 def compute_within_subject_deltas(wide_df: pd.DataFrame) -> pd.DataFrame:
-    """Compute paired within-subject changes (day 7 - day 0, day 14 - day 0)."""
+    """Compute paired within-subject changes from baseline (Day k - Day 0)."""
     df = wide_df[wide_df["response"].isin(["yes", "no"])]
     t0 = df[df["time_from_treatment_start"] == 0].set_index("subject")
+    followups = sorted(int(tp) for tp in df["time_from_treatment_start"].unique() if int(tp) > 0)
     rows: list[dict[str, Any]] = []
 
-    for tp in (7, 14):
+    for tp in followups:
         tk = df[df["time_from_treatment_start"] == tp].set_index("subject")
         common = t0.index.intersection(tk.index)
+        if len(common) < 2:
+            continue
         resp_mask = (t0.loc[common, "response"] == "yes").to_numpy()
+        if resp_mask.sum() == 0 or (~resp_mask).sum() == 0:
+            continue
 
         for pop in POPULATION_ORDER:
             for suffix, unit in (("pct", "%"), ("clr", "CLR")):
@@ -386,8 +406,6 @@ def compute_within_subject_deltas(wide_df: pd.DataFrame) -> pd.DataFrame:
                 n_d = delta[~resp_mask]
                 _, p_between_mwu = stats.mannwhitneyu(y_d, n_d, alternative="two-sided")
                 _, p_between_t = stats.ttest_ind(y_d, n_d, equal_var=False)
-                _, p_within_yes = stats.wilcoxon(y_d)
-                _, p_within_no = stats.wilcoxon(n_d)
                 rows.append(
                     {
                         "delta_window": f"Day {tp} - Day 0",
@@ -399,8 +417,8 @@ def compute_within_subject_deltas(wide_df: pd.DataFrame) -> pd.DataFrame:
                         "diff_in_diff": float(y_d.mean() - n_d.mean()),
                         "p_diff_mwu": float(p_between_mwu),
                         "p_diff_welch": float(p_between_t),
-                        "p_within_yes_wilcoxon": float(p_within_yes),
-                        "p_within_no_wilcoxon": float(p_within_no),
+                        "p_within_yes_wilcoxon": _safe_wilcoxon(y_d),
+                        "p_within_no_wilcoxon": _safe_wilcoxon(n_d),
                     }
                 )
 
